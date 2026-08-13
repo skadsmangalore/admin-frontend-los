@@ -1,0 +1,10 @@
+{
+  "description": "Streamline loan management with a comprehensive platform for customer onboarding, KYC, loan processing, and reporting, enhancing efficiency for financial institutions.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
