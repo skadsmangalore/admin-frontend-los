@@ -22,7 +22,6 @@ import EnhancedAuth from './screens/EnhancedAuth'
 import PasswordResetScreen from './screens/PasswordResetScreen'
 import AdminSignup from './screens/AdminSignup'
 
-import PlaceholderScreen from './screens/PlaceholderScreen'
 import DocumentManagement from './screens/DocumentManagement'
 import AIUnderwriting from './screens/AIUnderwriting'
 import EligibilityCalculator from './screens/EligibilityCalculator'
@@ -48,11 +47,14 @@ interface ScreenContentProps {
   pendingCustomer: PrefillCustomer | null
   onStartNewApplication: (customer: PrefillCustomer) => void
   onConsumeInitialCustomer: () => void
+
+  // Same navigation function used by Sidebar
+  onNavigate: (screen: Screen | 'dashboard') => void
 }
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SCREEN CONTENT ROUTER
+// SCREEN CONTENT
 // ─────────────────────────────────────────────────────────────────────────────
 
 function ScreenContent({
@@ -60,79 +62,183 @@ function ScreenContent({
   pendingCustomer,
   onStartNewApplication,
   onConsumeInitialCustomer,
+  onNavigate,
 }: ScreenContentProps) {
 
   switch (screen) {
 
+    // ─────────────────────────────────────────────
+    // DASHBOARD
+    // ─────────────────────────────────────────────
+
     case 'dashboard':
-      return <Dashboard />
+      return (
+        <Dashboard
+          onNavigate={onNavigate}
+        />
+      )
+
+
+    // ─────────────────────────────────────────────
+    // CUSTOMER MANAGEMENT
+    // ─────────────────────────────────────────────
 
     case 'customer-management':
       return (
         <Customers
-          onStartNewApplication={onStartNewApplication}
+          onStartNewApplication={
+            onStartNewApplication
+          }
         />
       )
+
+
+    // ─────────────────────────────────────────────
+    // KYC & CKYC
+    // ─────────────────────────────────────────────
 
     case 'kyc-ckyc':
       return <KYCScreen />
 
+
+    // ─────────────────────────────────────────────
+    // LOAN PRODUCT MASTER
+    // ─────────────────────────────────────────────
+
     case 'loan-product-master':
       return <LoanProducts />
+
+
+    // ─────────────────────────────────────────────
+    // LOAN APPLICATION
+    // ─────────────────────────────────────────────
 
     case 'loan-application':
       return (
         <LoanApplications
-          initialCustomer={pendingCustomer}
-          onConsumeInitialCustomer={onConsumeInitialCustomer}
+          initialCustomer={
+            pendingCustomer
+          }
+          onConsumeInitialCustomer={
+            onConsumeInitialCustomer
+          }
         />
       )
 
-    case 'loan-approval-workflow':
-      return <Approvals />
 
-    case 'sanction-letter':
-      return <Sanction />
-
-    case 'disbursement':
-      return <Disbursement />
-
-    case 'reports-mis':
-      return <MISReports />
-
-    case 'user-role-management':
-      return <Users />
-
-    case 'audit-trail':
-      return <AuditTrail />
-
-    case 'credit-bureau-integration':
-      return <CBSIntegration />
+    // ─────────────────────────────────────────────
+    // DOCUMENT MANAGEMENT
+    // ─────────────────────────────────────────────
 
     case 'document-management':
       return <DocumentManagement />
 
+
+    // ─────────────────────────────────────────────
+    // CREDIT BUREAU
+    // ─────────────────────────────────────────────
+
+    case 'credit-bureau-integration':
+      return <CBSIntegration />
+
+
+    // ─────────────────────────────────────────────
+    // AI UNDERWRITING
+    // ─────────────────────────────────────────────
+
     case 'ai-underwriting':
       return <AIUnderwriting />
+
+
+    // ─────────────────────────────────────────────
+    // ELIGIBILITY CALCULATOR
+    // ─────────────────────────────────────────────
 
     case 'eligibility-calculator':
       return <EligibilityCalculator />
 
+
+    // ─────────────────────────────────────────────
+    // LOAN APPROVAL WORKFLOW
+    // ─────────────────────────────────────────────
+
+    case 'loan-approval-workflow':
+      return <Approvals />
+
+
+    // ─────────────────────────────────────────────
+    // SANCTION LETTER
+    // ─────────────────────────────────────────────
+
+    case 'sanction-letter':
+      return <Sanction />
+
+
+    // ─────────────────────────────────────────────
+    // LOAN AGREEMENT
+    // ─────────────────────────────────────────────
+
     case 'loan-agreement':
       return <LoanAgreement />
+
+
+    // ─────────────────────────────────────────────
+    // DISBURSEMENT
+    // ─────────────────────────────────────────────
+
+    case 'disbursement':
+      return <Disbursement />
+
+
+    // ─────────────────────────────────────────────
+    // REPAYMENT SCHEDULE
+    // ─────────────────────────────────────────────
 
     case 'repayment-schedule':
       return <RepaymentSchedule />
 
+
+    // ─────────────────────────────────────────────
+    // AUDIT TRAIL
+    // ─────────────────────────────────────────────
+
+    case 'audit-trail':
+      return <AuditTrail />
+
+
+    // ─────────────────────────────────────────────
+    // REPORTS & MIS
+    // ─────────────────────────────────────────────
+
+    case 'reports-mis':
+      return <MISReports />
+
+
+    // ─────────────────────────────────────────────
+    // USER & ROLE MANAGEMENT
+    // ─────────────────────────────────────────────
+
+    case 'user-role-management':
+      return <Users />
+
+
+    // ─────────────────────────────────────────────
+    // DEFAULT
+    // ─────────────────────────────────────────────
+
     default:
       return (
         <div className="flex items-center justify-center h-full">
+
           <span
             className="text-[11px] font-mono"
-            style={{ color: '#3a5060' }}
+            style={{
+              color: '#3a5060',
+            }}
           >
             Screen not implemented yet: {screen}
           </span>
+
         </div>
       )
   }
@@ -140,7 +246,7 @@ function ScreenContent({
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MAIN APP COMPONENT
+// MAIN APP
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function App() {
@@ -159,70 +265,92 @@ export default function App() {
   >('landing')
 
 
-  const [session, setSession] = useState<AuthSession | null>(null)
+  const [session, setSession] =
+    useState<AuthSession | null>(null)
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // NAVIGATION STATE
+  // SCREEN NAVIGATION STATE
   // ───────────────────────────────────────────────────────────────────────────
 
   const [screen, setScreen] =
-    useState<Screen | 'dashboard'>('dashboard')
+    useState<Screen | 'dashboard'>(
+      'dashboard'
+    )
+
 
   const [pendingCustomer, setPendingCustomer] =
-    useState<PrefillCustomer | null>(null)
+    useState<PrefillCustomer | null>(
+      null
+    )
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // SESSION MANAGEMENT
+  // RESTORE SESSION
   // ───────────────────────────────────────────────────────────────────────────
-
-  // Initialize session from localStorage
 
   useEffect(() => {
 
     const savedSession =
-      localStorage.getItem('authSession')
-
-    if (savedSession) {
-
-      try {
-
-        const parsedSession =
-          JSON.parse(savedSession) as AuthSession
+      localStorage.getItem(
+        'authSession'
+      )
 
 
-        // Check if session has expired
+    if (!savedSession) {
+      return
+    }
 
-        if (
-          new Date(parsedSession.expiresAt) >
-          new Date()
-        ) {
 
-          setSession(parsedSession)
+    try {
 
-          setAuthState('dashboard')
+      const parsedSession =
+        JSON.parse(
+          savedSession
+        ) as AuthSession
 
-        } else {
 
-          // Session expired
+      // Check session expiry
 
-          localStorage.removeItem('authSession')
+      if (
+        new Date(
+          parsedSession.expiresAt
+        ) > new Date()
+      ) {
 
-          setAuthState('landing')
-        }
-
-      } catch (error) {
-
-        console.error(
-          'Failed to restore session:',
-          error
+        setSession(
+          parsedSession
         )
 
-        localStorage.removeItem('authSession')
+        setAuthState(
+          'dashboard'
+        )
 
-        setAuthState('landing')
+      } else {
+
+        localStorage.removeItem(
+          'authSession'
+        )
+
+        setAuthState(
+          'landing'
+        )
       }
+
+    } catch (error) {
+
+      console.error(
+        'Failed to restore session:',
+        error
+      )
+
+      localStorage.removeItem(
+        'authSession'
+      )
+
+      setAuthState(
+        'landing'
+      )
     }
 
   }, [])
@@ -241,17 +369,23 @@ export default function App() {
 
       const updateActivity = () => {
 
-        const updated = {
+        const updatedSession = {
           ...session,
           lastActivityAt:
             new Date().toISOString(),
         }
 
-        setSession(updated)
+
+        setSession(
+          updatedSession
+        )
+
 
         localStorage.setItem(
           'authSession',
-          JSON.stringify(updated)
+          JSON.stringify(
+            updatedSession
+          )
         )
       }
 
@@ -263,45 +397,47 @@ export default function App() {
         )
 
 
-      return () =>
-        clearInterval(timer)
+      return () => {
+        clearInterval(
+          timer
+        )
+      }
     }
 
-  }, [session, authState])
+  }, [
+    session,
+    authState,
+  ])
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // AUTHENTICATION HANDLERS
+  // LOGIN SUCCESS
   // ───────────────────────────────────────────────────────────────────────────
-
-  /**
-   * ACTION: Login Success
-   *
-   * Called when user completes
-   * email + OTP verification.
-   */
 
   function handleLoginSuccess() {
 
-    // Mock session creation
-    // In real app, backend would return this
-
     const mockSession: AuthSession = {
 
-      userId: 'USR001',
+      userId:
+        'USR001',
 
-      email: 'officer@bank.com',
+      email:
+        'officer@bank.com',
 
-      name: 'John Doe',
+      name:
+        'John Doe',
 
-      role: 'Loan Officer',
+      role:
+        'Loan Officer',
 
-      branch: 'Mumbai Main',
+      branch:
+        'Mumbai Main',
 
       accessToken:
         'mock-token-' + Date.now(),
 
-      tokenType: 'Bearer',
+      tokenType:
+        'Bearer',
 
       createdAt:
         new Date().toISOString(),
@@ -315,9 +451,11 @@ export default function App() {
       lastActivityAt:
         new Date().toISOString(),
 
-      isEmailVerified: true,
+      isEmailVerified:
+        true,
 
-      isMfaVerified: true,
+      isMfaVerified:
+        true,
 
       ipAddress:
         '192.168.1.1',
@@ -327,16 +465,18 @@ export default function App() {
     }
 
 
-    setSession(mockSession)
+    setSession(
+      mockSession
+    )
 
 
     localStorage.setItem(
       'authSession',
-      JSON.stringify(mockSession)
+      JSON.stringify(
+        mockSession
+      )
     )
 
-
-    // Log audit entry
 
     console.log(
       'AUDIT: LOGIN_COMPLETE',
@@ -356,9 +496,16 @@ export default function App() {
     )
 
 
-    setAuthState('dashboard')
+    // Go directly to dashboard
+    // No additional OTP verification here
 
-    setScreen('dashboard')
+    setAuthState(
+      'dashboard'
+    )
+
+    setScreen(
+      'dashboard'
+    )
   }
 
 
@@ -373,7 +520,6 @@ export default function App() {
       console.log(
         'AUDIT: USER_LOGOUT',
         {
-
           userId:
             session.userId,
 
@@ -396,16 +542,24 @@ export default function App() {
     }
 
 
-    setSession(null)
+    setSession(
+      null
+    )
+
 
     localStorage.removeItem(
       'authSession'
     )
 
 
-    setAuthState('landing')
+    setAuthState(
+      'landing'
+    )
 
-    setScreen('dashboard')
+
+    setScreen(
+      'dashboard'
+    )
   }
 
 
@@ -426,8 +580,6 @@ export default function App() {
   // ───────────────────────────────────────────────────────────────────────────
 
   function handlePasswordResetSuccess() {
-
-    // Return to Staff Login
 
     setAuthState(
       'staff-login'
@@ -460,13 +612,10 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // ADMIN SIGNUP
+  // ADMIN SIGNUP SUCCESS
   // ───────────────────────────────────────────────────────────────────────────
 
   function handleAdminSignupSuccess() {
-
-    // After successful Admin Signup,
-    // return to Admin Login.
 
     setAuthState(
       'admin-login'
@@ -483,7 +632,7 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // START NEW APPLICATION
+  // START NEW LOAN APPLICATION
   // ───────────────────────────────────────────────────────────────────────────
 
   function handleStartNewApplication(
@@ -493,6 +642,7 @@ export default function App() {
     setPendingCustomer(
       customer
     )
+
 
     setScreen(
       'loan-application'
@@ -533,7 +683,6 @@ export default function App() {
     console.log(
       'ACTION: PROFILE_NAVIGATED',
       {
-
         userId:
           session?.userId,
 
@@ -550,10 +699,12 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // RENDER: LANDING PAGE
+  // LANDING
   // ───────────────────────────────────────────────────────────────────────────
 
-  if (authState === 'landing') {
+  if (
+    authState === 'landing'
+  ) {
 
     return (
 
@@ -571,23 +722,17 @@ export default function App() {
 
 
           <h1 className="text-4xl font-bold text-white mb-4">
-
             Loan Origination System
-
           </h1>
 
 
           <p className="text-[#698199] text-lg mb-12">
-
             Complete digital lending platform
             for modern banks
-
           </p>
 
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-
-            {/* STAFF LOGIN */}
 
             <button
               onClick={() =>
@@ -597,13 +742,9 @@ export default function App() {
               }
               className="px-8 py-3 bg-[#1c9be8] hover:bg-[#1580c4] text-white font-semibold rounded-lg transition-colors"
             >
-
               Staff Login
-
             </button>
 
-
-            {/* ADMIN LOGIN */}
 
             <button
               onClick={() =>
@@ -613,9 +754,7 @@ export default function App() {
               }
               className="px-8 py-3 bg-[#1a2030] hover:bg-[#2a3040] text-white font-semibold rounded-lg border border-[#1c9be8] transition-colors"
             >
-
               Admin Login
-
             </button>
 
           </div>
@@ -639,7 +778,7 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // RENDER: STAFF LOGIN
+  // STAFF LOGIN
   // ───────────────────────────────────────────────────────────────────────────
 
   if (
@@ -678,7 +817,7 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // RENDER: ADMIN LOGIN
+  // ADMIN LOGIN
   // ───────────────────────────────────────────────────────────────────────────
 
   if (
@@ -723,7 +862,7 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // RENDER: ADMIN SIGNUP
+  // ADMIN SIGNUP
   // ───────────────────────────────────────────────────────────────────────────
 
   if (
@@ -748,7 +887,7 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // RENDER: PASSWORD RESET
+  // PASSWORD RESET
   // ───────────────────────────────────────────────────────────────────────────
 
   if (
@@ -773,7 +912,7 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
-  // RENDER: AUTHENTICATED DASHBOARD
+  // AUTHENTICATED APPLICATION
   // ───────────────────────────────────────────────────────────────────────────
 
   if (
@@ -791,6 +930,8 @@ export default function App() {
           fontFamily: 'var(--font-sans)',
         }}
       >
+
+        {/* EXISTING SIDEBAR NAVIGATION */}
 
         <Sidebar
           active={screen}
@@ -849,6 +990,12 @@ export default function App() {
             }}
           >
 
+            {/* 
+              IMPORTANT:
+              Dashboard and Sidebar both use
+              the SAME setScreen function.
+            */}
+
             <ScreenContent
 
               screen={
@@ -869,6 +1016,10 @@ export default function App() {
                 )
               }
 
+              onNavigate={
+                setScreen
+              }
+
             />
 
           </main>
@@ -880,9 +1031,9 @@ export default function App() {
   }
 
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // FALLBACK: UNAUTHORIZED
-  // ───────────────────────────────────────────────────────────────────────────
+  // ─────────────────────────────────────────────────────────────────────────────
+  // FALLBACK
+  // ─────────────────────────────────────────────────────────────────────────────
 
   return (
 
@@ -891,16 +1042,12 @@ export default function App() {
       <div className="text-center">
 
         <h2 className="text-2xl font-bold text-white mb-4">
-
           Session Expired
-
         </h2>
 
 
         <p className="text-[#698199] mb-6">
-
           Please log in again to continue
-
         </p>
 
 
@@ -918,9 +1065,7 @@ export default function App() {
           }}
           className="px-6 py-2 bg-[#1c9be8] hover:bg-[#1580c4] text-white font-semibold rounded-lg transition-colors"
         >
-
           Return to Login
-
         </button>
 
       </div>
