@@ -5,7 +5,9 @@ import Sidebar from './components/Sidebar'
 import EnhancedHeader from './components/EnhancedHeader'
 
 import Dashboard from './screens/Dashboard'
-import Customers from './screens/Customers'
+import CustomerCreation from './screens/customer/CustomerCreation'
+import OnboardingRequests from './screens/customer/OnboardingRequests'
+import CustomerDetails from './screens/customer/CustomerDetails'
 import KYCScreen from './screens/KYC'
 import LoanProducts from './screens/LoanProducts'
 import LoanApplications from './screens/LoanApplications'
@@ -50,6 +52,12 @@ interface ScreenContentProps {
 
   // Same navigation function used by Sidebar
   onNavigate: (screen: Screen | 'dashboard') => void
+
+  // Customer Management (Customer Creation / Onboarding Requests / Customer Details)
+  pendingCustomerViewId: string | null
+  onConsumePendingCustomerViewId: () => void
+  onNavigateToCustomerCreation: () => void
+  onViewCustomer: (id: string) => void
 }
 
 
@@ -63,6 +71,10 @@ function ScreenContent({
   onStartNewApplication,
   onConsumeInitialCustomer,
   onNavigate,
+  pendingCustomerViewId,
+  onConsumePendingCustomerViewId,
+  onNavigateToCustomerCreation,
+  onViewCustomer,
 }: ScreenContentProps) {
 
   switch (screen) {
@@ -83,12 +95,24 @@ function ScreenContent({
     // CUSTOMER MANAGEMENT
     // ─────────────────────────────────────────────
 
-    case 'customer-management':
+    case 'customer-creation':
       return (
-        <Customers
-          onStartNewApplication={
-            onStartNewApplication
-          }
+        <CustomerCreation
+          onViewCustomer={onViewCustomer}
+          onCreateApplicationFor={onStartNewApplication}
+        />
+      )
+
+    case 'onboarding-requests':
+      return <OnboardingRequests onViewCustomer={onViewCustomer} />
+
+    case 'customer-details':
+      return (
+        <CustomerDetails
+          initialCustomerId={pendingCustomerViewId}
+          onConsumeInitialCustomerId={onConsumePendingCustomerViewId}
+          onNavigateToCreation={onNavigateToCustomerCreation}
+          onCreateApplicationFor={onStartNewApplication}
         />
       )
 
@@ -255,14 +279,19 @@ export default function App() {
   // AUTHENTICATION STATE
   // ───────────────────────────────────────────────────────────────────────────
 
+  // NOTE: 'checking' is a brief startup state used only while the session-restore
+  // effect below runs. Without it the app rendered 'landing' for one frame before
+  // the effect could confirm an existing session, causing a visible flash/flicker
+  // of the landing page on every reload of an already-logged-in session.
   const [authState, setAuthState] = useState<
+    | 'checking'
     | 'landing'
     | 'staff-login'
     | 'admin-login'
     | 'admin-signup'
     | 'password-reset'
     | 'dashboard'
-  >('landing')
+  >('checking')
 
 
   const [session, setSession] =
@@ -284,6 +313,15 @@ export default function App() {
       null
     )
 
+  const [pendingCustomerViewId, setPendingCustomerViewId] =
+    useState<string | null>(
+      null
+    )
+
+  // Mobile/tablet sidebar drawer — irrelevant at the `lg` breakpoint and above,
+  // where the Sidebar renders as a static column regardless of this value.
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+
 
   // ───────────────────────────────────────────────────────────────────────────
   // RESTORE SESSION
@@ -298,6 +336,9 @@ export default function App() {
 
 
     if (!savedSession) {
+      setAuthState(
+        'landing'
+      )
       return
     }
 
@@ -651,6 +692,26 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
+  // VIEW A SPECIFIC CUSTOMER'S FULL PROFILE
+  // Used by Customer Creation (after registering) and Onboarding Requests
+  // to jump straight into that customer's record under Customer Details.
+  // ───────────────────────────────────────────────────────────────────────────
+
+  function handleViewCustomer(
+    id: string
+  ) {
+
+    setPendingCustomerViewId(
+      id
+    )
+
+    setScreen(
+      'customer-details'
+    )
+  }
+
+
+  // ───────────────────────────────────────────────────────────────────────────
   // CHANGE PASSWORD
   // ───────────────────────────────────────────────────────────────────────────
 
@@ -699,6 +760,34 @@ export default function App() {
 
 
   // ───────────────────────────────────────────────────────────────────────────
+  // RENDER: CHECKING SESSION (brief loading state — prevents flashing the
+  // wrong screen while localStorage is read on first mount)
+  // ───────────────────────────────────────────────────────────────────────────
+
+  if (
+    authState === 'checking'
+  ) {
+
+    return (
+
+      <div className="min-h-screen bg-[#08090d] flex items-center justify-center p-4 font-sans">
+
+        <div className="flex flex-col items-center gap-4">
+
+          <div className="w-12 h-12 bg-[#1c9be8] rounded flex items-center justify-center animate-pulse">
+            <span className="text-2xl">🏦</span>
+          </div>
+
+          <div className="w-5 h-5 border-2 border-[#1a2030] border-t-[#1c9be8] rounded-full animate-spin" />
+
+        </div>
+
+      </div>
+    )
+  }
+
+
+  // ───────────────────────────────────────────────────────────────────────────
   // LANDING
   // ───────────────────────────────────────────────────────────────────────────
 
@@ -707,72 +796,13 @@ export default function App() {
   ) {
 
     return (
-
-      <div className="min-h-screen bg-[#08090d] flex items-center justify-center p-4 font-sans">
-
-        <div className="w-full max-w-2xl text-center">
-
-          <div className="w-20 h-20 bg-[#1c9be8] rounded mb-8 flex items-center justify-center mx-auto">
-
-            <span className="text-4xl">
-              🏦
-            </span>
-
-          </div>
-
-
-          <h1 className="text-4xl font-bold text-white mb-4">
-            Loan Origination System
-          </h1>
-
-
-          <p className="text-[#698199] text-lg mb-12">
-            Complete digital lending platform
-            for modern banks
-          </p>
-
-
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-
-            <button
-              onClick={() =>
-                setAuthState(
-                  'staff-login'
-                )
-              }
-              className="px-8 py-3 bg-[#1c9be8] hover:bg-[#1580c4] text-white font-semibold rounded-lg transition-colors"
-            >
-              Staff Login
-            </button>
-
-
-            <button
-              onClick={() =>
-                setAuthState(
-                  'admin-login'
-                )
-              }
-              className="px-8 py-3 bg-[#1a2030] hover:bg-[#2a3040] text-white font-semibold rounded-lg border border-[#1c9be8] transition-colors"
-            >
-              Admin Login
-            </button>
-
-          </div>
-
-
-          <p className="text-[#3a5060] text-sm mt-8 font-mono">
-
-            Only existing system users can login.
-            <br />
-
-            New user accounts created by
-            administrators only.
-
-          </p>
-
-        </div>
-
-      </div>
+      <Landing
+        onNavigateToAuth={(mode) =>
+          setAuthState(
+            mode === 'signup' ? 'admin-login' : 'staff-login'
+          )
+        }
+      />
     )
   }
 
@@ -923,7 +953,7 @@ export default function App() {
     return (
 
       <div
-        className="flex flex-col md:flex-row"
+        className="flex flex-col lg:flex-row"
         style={{
           minHeight: '100vh',
           background: '#08090d',
@@ -931,11 +961,13 @@ export default function App() {
         }}
       >
 
-        {/* EXISTING SIDEBAR NAVIGATION */}
+        {/* EXISTING SIDEBAR NAVIGATION (static column at lg+, off-canvas drawer below it) */}
 
         <Sidebar
           active={screen}
           onNavigate={setScreen}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
         />
 
 
@@ -980,6 +1012,10 @@ export default function App() {
               handleProfile
             }
 
+            onToggleSidebar={() =>
+              setSidebarOpen((v) => !v)
+            }
+
           />
 
 
@@ -1018,6 +1054,26 @@ export default function App() {
 
               onNavigate={
                 setScreen
+              }
+
+              pendingCustomerViewId={
+                pendingCustomerViewId
+              }
+
+              onConsumePendingCustomerViewId={() =>
+                setPendingCustomerViewId(
+                  null
+                )
+              }
+
+              onNavigateToCustomerCreation={() =>
+                setScreen(
+                  'customer-creation'
+                )
+              }
+
+              onViewCustomer={
+                handleViewCustomer
               }
 
             />

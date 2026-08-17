@@ -4,7 +4,9 @@
 
 export type Screen =
   | 'dashboard'
-  | 'customer-management'
+  | 'customer-creation'
+  | 'onboarding-requests'
+  | 'customer-details'
   | 'loan-product-master'
   | 'loan-application'
   | 'document-management'
@@ -25,47 +27,109 @@ export type Screen =
 // CUSTOMER TYPES (ENHANCED)
 // ═════════════════════════════════════════════════════════════════════════════
 
-export interface Customer {
-  // Basic Information
+export type CustomerType = 'Individual' | 'Organisation'
+export type CustomerSource = 'Consumer App' | 'Web Portal' | 'Branch' | 'Agent/DSA' | 'Employee'
+export type CustomerActiveStatus = 'Active' | 'Inactive'
+export type Gender = 'Male' | 'Female' | 'Other' | 'Prefer not to say'
+export type EmploymentType = 'Salaried' | 'Self-Employed' | 'Business' | 'Professional' | 'Pensioner' | 'Other'
+export type AddressType = 'Permanent' | 'Current' | 'Office'
+// NOTE: kept the exact same values KYC.tsx already depends on ('Pending' | 'In Review' | 'Verified' | 'Rejected');
+// only 'Expired' is newly added, which is additive and safe for that module's existing comparisons.
+export type KYCStatus = 'Pending' | 'In Review' | 'Verified' | 'Rejected' | 'Expired'
+export type DocumentStatus = 'Verified' | 'Pending' | 'Missing' | 'Rejected'
+
+export interface CustomerAddress {
+  type: AddressType
+  line1: string
+  line2?: string
+  city: string
+  district?: string
+  state: string
+  country: string
+  pincode: string
+}
+
+export interface CustomerEmployment {
+  type: EmploymentType
+  employerOrBusinessName: string
+  designationOrBusinessType?: string
+  startDate?: string
+}
+
+export interface CustomerFinancial {
+  monthlyNetIncome: number
+  otherMonthlyIncome: number
+  existingMonthlyObligations: number
+}
+
+export interface CustomerKYCDetails {
+  verificationDate?: string
+  verificationSource?: string
+  referenceNumber?: string
+  remarks?: string
+}
+
+export interface CustomerDocumentRecord {
   id: string
-  name: string
-  pan: string                    // Permanent Account Number (unique identifier)
-  mobile: string
-  email: string
-  type: 'Individual' | 'Organisation'
+  type: string
+  reference?: string
+  status: DocumentStatus
+  uploadedDate?: string
+  verifiedDate?: string
+  verifiedBy?: string
+  remarks?: string
+}
 
-  // Status & Compliance
-  kycStatus: 'Pending' | 'In Review' | 'Verified' | 'Rejected'
-  activeStatus: 'Active' | 'Inactive'
-  branch: string
+export interface CustomerActivityEntry {
+  id: string
+  date: string
+  description: string
+  actor?: string
+}
 
-  // Financial Information
-  income: number                 // Monthly income in ₹
-  creditScore: number           // CIBIL/CERSAI score
+export interface Customer {
+  // ── System / Identity ──────────────────────────────────────────────
+  id: string                          // Customer ID — system generated
+  type: CustomerType                  // Customer Type *
+  status: CustomerActiveStatus        // Customer Status * (Active/Inactive)
+  statusReason?: string
+  statusChangedDate?: string
+  statusChangedBy?: string
+  source: CustomerSource              // Customer Source *
+  consumerAppCustomerId?: string      // present only when source = Consumer App
+  registeredBranch?: string           // present when source = Branch
+  createdAt: string                   // Registration Date [SYSTEM]
+  createdBy: string                   // Created By [SYSTEM]
+  updatedAt?: string                  // Last Updated Date [SYSTEM]
+  updatedBy?: string
 
-  // Audit Trail - Creation
-  createdAt: string             // ISO format timestamp
-  createdBy: string             // User ID who created
+  // ── Personal / Legal Information ───────────────────────────────────
+  name: string                        // Full Name / Legal Name *
+  dob: string                         // DOB / Incorporation Date *
+  gender?: Gender
+  pan: string                         // PAN *
+  aadhaar: string                     // Aadhaar / VID Reference *
 
-  // Audit Trail - Modification
-  modifiedAt?: string           // Last modification timestamp
-  modifiedBy?: string           // User ID who last modified
+  // ── Contact Information ─────────────────────────────────────────────
+  mobile: string                      // Mobile Number *
+  email: string                       // Email *
 
-  // Audit Trail - Deactivation
-  deactivatedAt?: string        // When customer was deactivated
-  deactivatedBy?: string        // User ID who deactivated
-  deactivationReason?: string   // Reason for deactivation (optional user note)
+  // ── Address ──────────────────────────────────────────────────────────
+  address: CustomerAddress
 
-  // Soft Delete - Deletion
-  isDeleted: boolean            // Soft delete flag
-  deletedAt?: string            // When deleted
-  deletedBy?: string            // User ID who deleted
-  deletionReason?: string       // Why deleted (e.g., "Duplicate", "Data Error", "Customer Request")
+  // ── Employment / Business Profile ───────────────────────────────────
+  employment: CustomerEmployment
 
-  // Soft Delete - Recovery
-  recoveredAt?: string          // When recovered/restored
-  recoveredBy?: string          // Admin user ID who recovered
-  recoveryReason?: string       // Why recovered (admin note)
+  // ── Financial Profile ────────────────────────────────────────────────
+  financial: CustomerFinancial
+
+  // ── KYC ──────────────────────────────────────────────────────────────
+  kycStatus: KYCStatus                // flat — depended on by KYC.tsx, kept unchanged in name
+  kycDetails: CustomerKYCDetails      // supplementary KYC Summary fields
+
+  // ── Documents & Activity ─────────────────────────────────────────────
+  documents: CustomerDocumentRecord[]
+  activity: CustomerActivityEntry[]
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -369,31 +433,6 @@ export type AuthError =
 // ═════════════════════════════════════════════════════════════════════════════
 // CUSTOMER MANAGEMENT STATE TYPES
 // ═════════════════════════════════════════════════════════════════════════════
-
-/**
- * Customer detail panel mode
- */
-export type CustomerPanelMode = 'detail' | 'add' | 'edit' | 'delete-confirm' | 'deactivate-confirm'
-
-/**
- * Customer filter options
- */
-export interface CustomerFilters {
-  search: string
-  kycStatus: string             // 'All' or specific status
-  activeStatus: string          // 'All', 'Active', 'Inactive'
-  branch?: string
-  createdDateFrom?: string
-  createdDateTo?: string
-}
-
-/**
- * Customer with extended UI state
- */
-export interface CustomerUIState extends Customer {
-  isSelected?: boolean
-  isHighlighted?: boolean
-}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // EXPORT SUMMARY

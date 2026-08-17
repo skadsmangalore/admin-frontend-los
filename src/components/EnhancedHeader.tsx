@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import type { Screen } from '../types'
-import { ChevronDown, LogOut, Settings, Lock } from 'lucide-react'
+import { ChevronDown, LogOut, Settings, Lock, Menu } from 'lucide-react'
 
 const TITLES: Record<Screen, { title: string; sub: string }> = {
   dashboard: { title: 'Dashboard', sub: 'Portfolio overview and key metrics' },
-  'customer-management': { title: 'Customer Management', sub: 'Onboarding, profiles, and relationship management' },
+  'customer-creation': { title: 'Customer Creation', sub: 'Register new individual and organisation customers' },
+  'onboarding-requests': { title: 'Onboarding Requests', sub: 'Customers awaiting KYC completion and activation' },
+  'customer-details': { title: 'Customer Details', sub: 'Search, profiles, and full customer 360 view' },
   'loan-product-master': { title: 'Loan Product Master', sub: 'Products, eligibility rules, and EMI calculator' },
   'loan-application': { title: 'Loan Applications', sub: 'Application processing and origination pipeline' },
   'document-management': { title: 'Document Management', sub: 'DMS integration and document tracking' },
@@ -33,6 +35,8 @@ interface EnhancedHeaderProps {
   onLogout?: () => void
   onChangePassword?: () => void
   onProfile?: () => void
+  /** Hamburger toggle — shown only below the `lg` breakpoint, wired to the Sidebar drawer. */
+  onToggleSidebar?: () => void
 }
 
 export default function EnhancedHeader({
@@ -41,6 +45,7 @@ export default function EnhancedHeader({
   onLogout,
   onChangePassword,
   onProfile,
+  onToggleSidebar,
 }: EnhancedHeaderProps) {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const t = TITLES[screen] ?? { title: screen, sub: '' }
@@ -93,19 +98,39 @@ export default function EnhancedHeader({
 
   return (
     <header
-      className="flex items-center justify-between px-6 py-3 relative"
+      className="flex items-center justify-between px-4 sm:px-6 py-3 relative"
       style={{ borderBottom: '1px solid #1a2030', background: '#08090d' }}
     >
-      <div>
-        <h1 className="text-sm font-semibold" style={{ color: '#c8d8e8', fontFamily: 'var(--font-display)' }}>
-          {t.title}
-        </h1>
-        <p className="text-[10px] font-mono mt-0.5" style={{ color: '#3a5060' }}>{t.sub}</p>
+      <div className="flex items-center gap-3 min-w-0">
+        {/* Hamburger — mobile/tablet only, toggles the Sidebar drawer */}
+        <button
+          onClick={onToggleSidebar}
+          className="lg:hidden flex items-center justify-center flex-shrink-0 hover:bg-[#0e1520] transition-all"
+          style={{ width: 30, height: 30, borderRadius: 6, border: '1px solid #1a2030', color: '#c8d8e8' }}
+          aria-label="Open menu"
+        >
+          <Menu size={16} />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-sm font-semibold truncate" style={{ color: '#c8d8e8', fontFamily: 'var(--font-display)' }}>
+            {t.title}
+          </h1>
+          <p className="text-[10px] font-mono mt-0.5 truncate hidden sm:block" style={{ color: '#3a5060' }}>{t.sub}</p>
+        </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-2 sm:gap-4">
+        {/* Search bar */}
+        <div
+          className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded text-[10px] font-mono"
+          style={{ background: '#0e1520', border: '1px solid #1a2030', color: '#3a5060' }}
+        >
+          <span>⌕</span>
+          <span>Search... ⌘K</span>
+        </div>
+
         {/* Status indicator */}
-        <div className="flex items-center gap-2">
+        <div className="hidden sm:flex items-center gap-2">
           <div
             className="text-[10px] font-mono px-2 py-1 rounded"
             style={{ background: '#1a3a1a', color: '#22c55e', border: '1px solid #22c55e30' }}
@@ -117,7 +142,7 @@ export default function EnhancedHeader({
 
         {/* Notification button */}
         <button
-          className="w-7 h-7 rounded flex items-center justify-center text-xs transition-all hover:bg-[#0a1520]"
+          className="hidden sm:flex w-7 h-7 rounded items-center justify-center text-xs transition-all hover:bg-[#0a1520]"
           style={{ background: '#0e1520', border: '1px solid #1a2030', color: '#6a8298' }}
           title="Notifications"
         >
@@ -156,13 +181,13 @@ export default function EnhancedHeader({
             >
               {/* User info header */}
               <div className="px-4 py-3 border-b" style={{ borderColor: '#1a2030' }}>
-                <div className="text-[12px] font-semibold" style={{ color: '#c8d8e8' }}>
+                <div className="text-[11px] font-semibold" style={{ color: '#c8d8e8' }}>
                   {currentUser?.name ?? 'User'}
                 </div>
-                <div className="text-[10px] font-mono mt-1" style={{ color: '#698199' }}>
+                <div className="text-[9px] font-mono mt-1" style={{ color: '#3a5060' }}>
                   {currentUser?.email ?? 'user@bank.com'}
                 </div>
-                <div className="text-[10px] font-mono mt-0.5" style={{ color: '#698199' }}>
+                <div className="text-[9px] font-mono mt-0.5" style={{ color: '#698199' }}>
                   Role: {currentUser?.role ?? 'Staff'}
                 </div>
               </div>
@@ -180,14 +205,14 @@ export default function EnhancedHeader({
                 </button>
 
                 {/* Change password */}
-                {/* <button
+                <button
                   onClick={handleChangePassword}
                   className="w-full flex items-center gap-3 px-4 py-2 text-[11px] font-mono text-left hover:bg-[#1a2030] transition-colors"
                   style={{ color: '#c8d8e8' }}
                 >
                   <Lock size={14} />
                   <span>Change Password</span>
-                </button> */}
+                </button>
 
                 {/* Divider */}
                 <div className="my-1" style={{ borderTop: '1px solid #1a2030' }} />

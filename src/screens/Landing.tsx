@@ -54,13 +54,13 @@ export default function Landing({ onNavigateToAuth }: { onNavigateToAuth: (mode:
             onClick={() => onNavigateToAuth('login')}
             className="px-4 py-2 text-sm font-medium hover:text-[#1c9be8] transition-colors"
           >
-            Sign In
+            Staff Login
           </button>
           <button 
             onClick={() => onNavigateToAuth('signup')}
             className="px-4 py-2 text-sm font-medium bg-[#1c9be8] rounded hover:bg-[#1580c4] transition-colors"
           >
-            Get Started
+            Admin Login
           </button>
         </div>
       </nav>
