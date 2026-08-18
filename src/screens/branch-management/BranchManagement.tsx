@@ -24,6 +24,9 @@ import {
   activateBranch,
 } from "./branchApi";
 
+import { createRoot } from "react-dom/client";
+import BranchPrintReport from "./BranchPrintReport";
+
 import type {
   Branch,
   BranchType,
@@ -386,9 +389,52 @@ export default function BranchManagement() {
       setSaving(false);
     }
   }
-  function handlePrint() {
-    window.print();
-  }
+  // ============================================================
+  // PRINT ALL BRANCHS
+  // ============================================================
+  const handlePrintAll = () => {
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) {
+      alert("Please allow pop-ups for this website.");
+      return;
+    }
+
+    printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>All Branches - Report</title>
+      </head>
+
+      <body>
+        <div id="print-root"></div>
+      </body>
+    </html>
+  `);
+
+    printWindow.document.close();
+
+    // Copy styles from the main application
+    document
+      .querySelectorAll('link[rel="stylesheet"], style')
+      .forEach((style) => {
+        printWindow.document.head.appendChild(style.cloneNode(true));
+      });
+
+    const rootElement = printWindow.document.getElementById("print-root");
+
+    if (!rootElement) return;
+
+    const root = createRoot(rootElement);
+
+    root.render(<BranchPrintReport branches={branches} />);
+
+    setTimeout(() => {
+      printWindow.focus();
+      printWindow.print();
+    }, 500);
+  };
 
   // ============================================================
   // UI
@@ -426,7 +472,7 @@ export default function BranchManagement() {
 
             <button
               type="button"
-              onClick={handlePrint}
+              onClick={handlePrintAll}
               className="flex items-center gap-2 rounded-lg bg-[#a7e8c9] px-2 py-1.5 font-medium text-[#245c47] transition hover:bg-[#91dfba]"
             >
               <Printer size={16} />
@@ -561,7 +607,7 @@ export default function BranchManagement() {
                   Status
                 </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                <th className="px-8 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
                   Actions
                 </th>
               </tr>
