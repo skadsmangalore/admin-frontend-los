@@ -1,19 +1,14 @@
-import type {
-  Branch,
-  BranchFormData,
-} from '../../types'
+import type { Branch, BranchFormData } from "../../types";
 
-import { branchMockData } from '../../data'
+import { branchMockData } from "../../data";
 
 /**
  * Get all branches
  */
 export async function getBranches(): Promise<Branch[]> {
-  await new Promise((resolve) =>
-    setTimeout(resolve, 500),
-  )
+  await new Promise((resolve) => setTimeout(resolve, 500));
 
-  return [...branchMockData]
+  return [...branchMockData];
 }
 
 /**
@@ -22,19 +17,17 @@ export async function getBranches(): Promise<Branch[]> {
 export async function createBranch(
   branchData: BranchFormData,
 ): Promise<Branch> {
-  await new Promise((resolve) =>
-    setTimeout(resolve, 300),
-  )
+  await new Promise((resolve) => setTimeout(resolve, 300));
 
   const newBranch: Branch = {
     id: Date.now(),
     ...branchData,
-    status: 'Active',
-  }
+    status: "Active",
+  };
 
-  branchMockData.unshift(newBranch)
+  branchMockData.unshift(newBranch);
 
-  return newBranch
+  return newBranch;
 }
 
 /**
@@ -44,46 +37,69 @@ export async function updateBranch(
   id: number,
   branchData: BranchFormData,
 ): Promise<Branch> {
-  await new Promise((resolve) =>
-    setTimeout(resolve, 300),
-  )
+  await new Promise((resolve) => setTimeout(resolve, 300));
 
-  const index = branchMockData.findIndex(
-    (branch) => branch.id === id,
-  )
+  const index = branchMockData.findIndex((branch) => branch.id === id);
 
   if (index === -1) {
-    throw new Error('Branch not found')
+    throw new Error("Branch not found");
   }
 
   const updatedBranch: Branch = {
     ...branchMockData[index],
     ...branchData,
-  }
+  };
 
-  branchMockData[index] = updatedBranch
+  branchMockData[index] = updatedBranch;
 
-  return updatedBranch
+  return updatedBranch;
 }
 
 /**
  * Delete a branch
  */
-export async function deleteBranch(
-  id: number,
-): Promise<void> {
-  await new Promise((resolve) =>
-    setTimeout(resolve, 300),
-  )
+export async function deleteBranch(id: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
 
-  const index = branchMockData.findIndex(
-    (branch) => branch.id === id,
-  )
+  const index = branchMockData.findIndex((branch) => branch.id === id);
 
   if (index === -1) {
-    throw new Error('Branch not found')
+    throw new Error("Branch not found");
   }
 
-  branchMockData.splice(index, 1)
+  branchMockData.splice(index, 1);
 }
 
+/**
+ * Deactivate a branch
+ */
+export async function deactivateBranch(id: number): Promise<Branch> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const index = branchMockData.findIndex((branch) => branch.id === id);
+
+  if (index === -1) {
+    throw new Error("Branch not found");
+  }
+
+  branchMockData[index].status = "Inactive";
+
+  return branchMockData[index];
+}
+
+/**
+ * Activate a branch
+ */
+export async function activateBranch(id: number): Promise<Branch> {
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  const index = branchMockData.findIndex((branch) => branch.id === id);
+
+  if (index === -1) {
+    throw new Error("Branch not found");
+  }
+
+  branchMockData[index].status = "Active";
+
+  return branchMockData[index];
+}
