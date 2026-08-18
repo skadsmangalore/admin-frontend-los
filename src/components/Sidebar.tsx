@@ -23,6 +23,7 @@ const customerManagementGroup = {
 
 const modules = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'branch-management', label: 'Branch Management', icon: LayoutDashboard },
   { id: 'loan-product-master', label: 'Loan Product Master', icon: Briefcase },
   { id: 'loan-application', label: 'Loan Application', icon: FileText },
   { id: 'document-management', label: 'Document Management (DMS)', icon: FolderOpen },

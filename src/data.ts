@@ -1,4 +1,4 @@
-import type { Customer, LoanProduct, LoanApplication, AuditLog } from './types'
+import type { Customer, LoanProduct, LoanApplication, AuditLog, Branch } from './types'
 
 export const CUSTOMERS: Customer[] = [
   {
@@ -224,4 +224,85 @@ export const MOCK_USERS = [
     isEmailVerified: true,
   },
   // Add more test users
+]
+
+export const branchMockData: Branch[] = [ {
+    id: 1,
+    type: 'Head Office',
+    branchId: 'Bnk-0001',
+    bankName: 'Bank Name',
+    ifscCode: 'BANK00001',
+    location: 'Mumbai Main',
+    branchContact:'9876543218',
+    branchEmail:'branch@gmail.com',
+    managerName: 'Manager1',
+    managerEmail: 'manager1@gmail.com',
+    contactNumber: '9089097123',
+    status: 'Active',
+    operatingHours:'09:00 AM - 06:00 PM',              
+    dateOpened:'07-04-2003'
+  },
+  {
+    id: 2,
+    type: 'Head Office',
+    branchId: 'Bnk-0002',
+    bankName: 'Bank Name',
+    ifscCode: 'BANK00002',
+    location: 'Mangalore',
+    branchContact:'9876543218',
+    branchEmail:'branch@gmail.com',
+    managerName: 'Manager2',
+    managerEmail: 'manager2@gmail.com',
+    contactNumber: '9089097124',
+    status: 'Active',
+     operatingHours:'09:00 AM - 06:00 PM',              
+    dateOpened:'03-06-2009'
+  },
+  {
+    id: 3,
+    type: 'Sub Branch',
+    branchId: 'Bnk-0003',
+    bankName: 'Bank Name',
+    ifscCode: 'BANK00003',
+    location: 'Udupi',
+    branchContact:'9876543218',
+    branchEmail:'branch@gmail.com',
+    managerName: 'Manager3',
+    managerEmail: 'manager3@gmail.com',
+    contactNumber: '9089097125',
+    status: 'Active',
+         operatingHours:'09:00 AM - 06:00 PM',              
+    dateOpened:'03-06-2009'
+  },
+  {
+    id: 4,
+    type: 'Sub Branch',
+    branchId: 'Bnk-0004',
+    bankName: 'Bank Name',
+    ifscCode: 'BANK00004',
+    location: 'Bangalore',
+    branchContact:'9876543218',
+    branchEmail:'branch@gmail.com',
+    managerName: 'Manager4',
+    managerEmail: 'manager4@gmail.com',
+    contactNumber: '9089097126',
+    status: 'Inactive',
+    operatingHours:'09:00 AM - 06:00 PM',              
+    dateOpened:'03-06-2009'
+  },
+  // {
+  //   id: 5,
+  //   type: 'Sub Branch',
+  //   branchId: 'Bnk-0005',
+  //   bankName: 'Bank Name',
+  //   ifscCode: 'BANK00005',
+  //   location: 'Mysore',
+  //   managerName: 'Manager5',
+  //   managerEmail: 'manager5@gmail.com',
+  //   contactNumber: '9089097127',
+  //   status: 'Active',
+  // }
+
+
+
 ]

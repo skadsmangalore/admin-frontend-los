@@ -22,6 +22,7 @@ export type Screen =
   | 'audit-trail'
   | 'reports-mis'
   | 'user-role-management'
+  'branch-management'
 
 // ═════════════════════════════════════════════════════════════════════════════
 // CUSTOMER TYPES (ENHANCED)
@@ -454,3 +455,44 @@ export type AuthError =
  * 4. Implement session token management
  * 5. Add password strength validation
  */
+
+export type BranchType =
+  | 'Head Office'
+  | 'Sub Branch'
+
+
+export type BranchStatus =
+  | 'Active'
+  | 'Inactive'
+
+export interface Branch {
+  id: number
+  type: BranchType
+  branchId: string
+  bankName: string
+  ifscCode: string
+  location: string
+  branchContact: string
+  branchEmail: string
+  managerName: string
+  managerEmail: string
+  contactNumber: string
+   operatingHours: string
+  dateOpened: string
+  status: BranchStatus
+}
+
+export interface BranchFormData {
+  type: BranchType
+  branchId: string
+  bankName: string
+  ifscCode: string
+  location: string
+  branchContact: string
+  branchEmail: string
+  managerName: string
+  managerEmail: string
+  contactNumber: string
+  operatingHours: string
+  dateOpened: string
+}

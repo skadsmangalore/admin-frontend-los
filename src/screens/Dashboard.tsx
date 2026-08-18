@@ -252,6 +252,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
       </div>
 
       {/* Statistics */}
+       <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-6 shadow-lg">
       <div className="grid grid-cols-5 gap-4">
         {stats.map((stat) => {
           const Icon = stat.icon
@@ -298,8 +299,10 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
           )
         })}
       </div>
+      </div>
 
       {/* Modules */}
+   <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-6 shadow-lg">
       <div className="grid grid-cols-4 gap-4">
         {modules.map((item) => {
           const Icon = item.icon
@@ -342,6 +345,7 @@ export default function Dashboard({ onNavigate }: DashboardProps) {
             </button>
           )
         })}
+      </div>
       </div>
 
       {/* Recent Applications */}
