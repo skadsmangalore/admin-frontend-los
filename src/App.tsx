@@ -8,7 +8,7 @@ import Dashboard from './screens/Dashboard'
 import CustomerCreation from './screens/customer/CustomerCreation'
 import OnboardingRequests from './screens/customer/OnboardingRequests'
 import CustomerDetails from './screens/customer/CustomerDetails'
-import KYCScreen from './screens/KYC'
+import KYCScreen from './screens/KYC-eKYC/KYC'
 import LoanProducts from './screens/LoanProducts'
 import LoanApplications from './screens/LoanApplications'
 import Approvals from './screens/Approvals'
@@ -123,10 +123,10 @@ function ScreenContent({
       )
 
     // ─────────────────────────────────────────────
-    // KYC & CKYC
+    // KYC & EKYC
     // ─────────────────────────────────────────────
 
-    case 'kyc-ckyc':
+    case 'kyc-ekyc':
       return <KYCScreen />
 
     // ─────────────────────────────────────────────

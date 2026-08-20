@@ -3,25 +3,25 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 export type Screen =
-  | 'dashboard'
-  | 'customer-creation'
-  | 'onboarding-requests'
-  | 'customer-details'
-  | 'loan-product-master'
-  | 'loan-application'
-  | 'document-management'
-  | 'kyc-ckyc'
-  | 'credit-bureau-integration'
-  | 'ai-underwriting'
-  | 'eligibility-calculator'
-  | 'loan-approval-workflow'
-  | 'sanction-letter'
-  | 'loan-agreement'
-  | 'disbursement'
-  | 'repayment-schedule'
-  | 'audit-trail'
-  | 'reports-mis'
-  | 'user-role-management'
+  | "dashboard"
+  | "customer-creation"
+  | "onboarding-requests"
+  | "customer-details"
+  | "loan-product-master"
+  | "loan-application"
+  | "document-management"
+  | "kyc-ekyc"
+  | "credit-bureau-integration"
+  | "ai-underwriting"
+  | "eligibility-calculator"
+  | "loan-approval-workflow"
+  | "sanction-letter"
+  | "loan-agreement"
+  | "disbursement"
+  | "repayment-schedule"
+  | "audit-trail"
+  | "reports-mis"
+  | "user-role-management"
   | "branch-management";
 // ═════════════════════════════════════════════════════════════════════════════
 // CUSTOMER TYPES (ENHANCED)
