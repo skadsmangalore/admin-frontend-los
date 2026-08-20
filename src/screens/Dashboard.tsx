@@ -76,8 +76,8 @@ const modules = [
     color: '#3b82f6',
   },
   {
-    id: 'kyc-ckyc',
-    label: 'KYC & CKYC',
+    id: 'kyc-ekyc',
+    label: 'KYC & EKYC',
     Description: 'Verify customer identity and KYC compliance',
     icon: UserCheck,
     color: '#3b82f6',

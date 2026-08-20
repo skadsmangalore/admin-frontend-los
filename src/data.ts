@@ -289,20 +289,5 @@ export const branchMockData: Branch[] = [ {
     status: 'Inactive',
     operatingHours:'09:00 AM - 06:00 PM',              
     dateOpened:'03-06-2009'
-  },
-  // {
-  //   id: 5,
-  //   type: 'Sub Branch',
-  //   branchId: 'Bnk-0005',
-  //   bankName: 'Bank Name',
-  //   ifscCode: 'BANK00005',
-  //   location: 'Mysore',
-  //   managerName: 'Manager5',
-  //   managerEmail: 'manager5@gmail.com',
-  //   contactNumber: '9089097127',
-  //   status: 'Active',
-  // }
-
-
-
+  }
 ]

@@ -10,7 +10,7 @@ export type Screen =
   | "loan-product-master"
   | "loan-application"
   | "document-management"
-  | "kyc-ckyc"
+  | "kyc-ekyc"
   | "credit-bureau-integration"
   | "ai-underwriting"
   | "eligibility-calculator"

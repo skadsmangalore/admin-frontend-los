@@ -8,13 +8,9 @@ interface EnhancedAuthProps {
   onNavigateForgot: () => void
   onNavigateLogin: () => void
 
-  // NEW:
-  // true when this login screen is being used for Admin
-  // false when this login screen is being used for Staff
+
   isAdmin?: boolean
 
-  // NEW:
-  // Called when Admin clicks Signup
   onNavigateSignup?: () => void
 }
 

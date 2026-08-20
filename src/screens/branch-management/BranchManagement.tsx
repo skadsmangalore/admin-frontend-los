@@ -50,10 +50,6 @@ const emptyForm: BranchFormData = {
 };
 
 export default function BranchManagement() {
-  // ============================================================
-  // STATE
-  // ============================================================
-
   const [branches, setBranches] = useState<Branch[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -436,10 +432,6 @@ export default function BranchManagement() {
     }, 500);
   };
 
-  // ============================================================
-  // UI
-  // ============================================================
-
   return (
     <div className="min-h-full bg-[#08090d] p-4 text-white md:p-6">
       {/* ======================================================
@@ -482,9 +474,9 @@ export default function BranchManagement() {
         </div>
       </div>
 
-      {/* ======================================================
+      {/* 
           SEARCH + FILTERS
-      ======================================================= */}
+      */}
 
       <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-3 shadow-lg">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr_1fr]">
@@ -572,8 +564,6 @@ export default function BranchManagement() {
       <div className="overflow-hidden rounded-2xl border border-[#1d2733] bg-[#10141c] shadow-lg">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1350px] border-collapse">
-            {/* TABLE HEADER */}
-
             <thead>
               <tr className="border-b border-[#293545] bg-[#151c27] text-left">
                 <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
@@ -657,8 +647,6 @@ export default function BranchManagement() {
                     key={branch.id}
                     className="border-b border-[#1d2733] transition hover:bg-[#151c27]"
                   >
-                    {/* TYPE */}
-
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold ${
@@ -675,15 +663,11 @@ export default function BranchManagement() {
                       </span>
                     </td>
 
-                    {/* BRANCH ID */}
-
                     <td className="px-4 py-3">
                       <span className="text-xs font-bold text-white">
                         {branch.branchId}
                       </span>
                     </td>
-
-                    {/* BANK NAME */}
 
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
@@ -698,15 +682,11 @@ export default function BranchManagement() {
                       </div>
                     </td>
 
-                    {/* IFSC */}
-
                     <td className="px-4 py-3">
                       <span className="rounded-md border border-[#34416a] bg-[#171d35] px-2 py-1 font-mono text-[10px] text-[#8ea5ff]">
                         {branch.ifscCode}
                       </span>
                     </td>
-
-                    {/* LOCATION */}
 
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5 text-xs text-[#b7c4d2]">
@@ -715,8 +695,6 @@ export default function BranchManagement() {
                         {branch.location}
                       </div>
                     </td>
-
-                    {/* MANAGER */}
 
                     <td className="px-4 py-3">
                       <div>
@@ -730,13 +708,10 @@ export default function BranchManagement() {
                       </div>
                     </td>
 
-                    {/* CONTACT */}
-
                     <td className="px-4 py-3 text-xs text-[#b7c4d2]">
                       {branch.contactNumber}
                     </td>
 
-                    {/* STATUS */}
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold ${
@@ -757,12 +732,8 @@ export default function BranchManagement() {
                       </span>
                     </td>
 
-                    {/* ACTIONS */}
-
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
-                        {/* EDIT */}
-
                         <button
                           type="button"
                           onClick={() => handleViewBranch(branch)}
@@ -771,8 +742,6 @@ export default function BranchManagement() {
                         >
                           <Eye size={14} />
                         </button>
-
-                        {/* DELETE */}
 
                         <button
                           type="button"
@@ -783,7 +752,6 @@ export default function BranchManagement() {
                         >
                           <Trash2 size={14} />
                         </button>
-                        {/* ACTIVATE / DEACTIVATE */}
 
                         <button
                           type="button"
@@ -969,10 +937,6 @@ export default function BranchManagement() {
         =================================================== */}
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                {/* ==================================================
-              BRANCH PROFILE
-          =================================================== */}
-
                 <div className="overflow-hidden rounded-2xl border border-[#293545] bg-[#0d121a]">
                   <div className="flex items-center gap-3 border-b border-[#293545] bg-[#151c27] px-5 py-4">
                     <Building2 size={22} className="text-[#667eea]" />
@@ -995,8 +959,6 @@ export default function BranchManagement() {
                       </span>
                     </div>
 
-                    {/* BRANCH ID */}
-
                     <div className="flex items-center justify-between gap-4 px-5 py-4">
                       <span className="text-sm text-[#71839a]">Branch ID:</span>
 
@@ -1005,8 +967,6 @@ export default function BranchManagement() {
                       </span>
                     </div>
 
-                    {/* IFSC */}
-
                     <div className="flex items-center justify-between gap-4 px-5 py-4">
                       <span className="text-sm text-[#71839a]">IFSC Code:</span>
 
@@ -1014,8 +974,6 @@ export default function BranchManagement() {
                         {viewingBranch.ifscCode}
                       </span>
                     </div>
-
-                    {/* LOCATION */}
 
                     <div className="flex items-center justify-between gap-4 px-5 py-4">
                       <span className="text-sm text-[#71839a]">Location:</span>
@@ -1027,8 +985,6 @@ export default function BranchManagement() {
                       </span>
                     </div>
 
-                    {/* DATE OPENED */}
-
                     <div className="flex items-center justify-between gap-4 px-5 py-4">
                       <span className="text-sm text-[#71839a]">
                         Date Opened:
@@ -1038,8 +994,6 @@ export default function BranchManagement() {
                         {viewingBranch.dateOpened}
                       </span>
                     </div>
-
-                    {/* OPERATING HOURS */}
 
                     <div className="flex items-center justify-between gap-4 px-5 py-4">
                       <span className="text-sm text-[#71839a]">
@@ -1067,8 +1021,6 @@ export default function BranchManagement() {
                   </div>
 
                   <div className="divide-y divide-[#293545]">
-                    {/* MANAGER NAME */}
-
                     <div className="flex items-center justify-between gap-4 px-5 py-5">
                       <span className="text-sm text-[#71839a]">
                         Manager Name:
@@ -1079,8 +1031,6 @@ export default function BranchManagement() {
                       </span>
                     </div>
 
-                    {/* MANAGER EMAIL */}
-
                     <div className="flex items-center justify-between gap-4 px-5 py-5">
                       <span className="text-sm text-[#71839a]">
                         Manager Email:
@@ -1090,8 +1040,6 @@ export default function BranchManagement() {
                         {viewingBranch.managerEmail}
                       </span>
                     </div>
-
-                    {/* MANAGER PHONE */}
 
                     <div className="flex items-center justify-between gap-4 px-5 py-5">
                       <span className="text-sm text-[#71839a]">
@@ -1147,9 +1095,8 @@ export default function BranchManagement() {
               </div>
             </div>
 
-            {/* ==================================================
-          FOOTER
-      =================================================== */}
+            {/* 
+          FOOTER */}
 
             <div className="flex justify-center gap-3 border-t border-[#293545] bg-[#0d121a] px-6 py-5">
               {/* EDIT */}
@@ -1232,8 +1179,6 @@ export default function BranchManagement() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {/* BRANCH TYPE */}
-
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Branch Type
@@ -1252,8 +1197,6 @@ export default function BranchManagement() {
                     </select>
                   </div>
 
-                  {/* BRANCH ID */}
-
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Branch ID
@@ -1269,8 +1212,6 @@ export default function BranchManagement() {
                     />
                   </div>
 
-                  {/* BANK NAME */}
-
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Bank Name
@@ -1285,8 +1226,6 @@ export default function BranchManagement() {
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
-
-                  {/* IFSC */}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1305,8 +1244,6 @@ export default function BranchManagement() {
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 font-mono text-sm uppercase text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
-
-                  {/* LOCATION */}
 
                   <div className="md:col-span-2">
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1341,8 +1278,6 @@ export default function BranchManagement() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {/* BRANCH CONTACT */}
-
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Branch Contact Number
@@ -1359,8 +1294,6 @@ export default function BranchManagement() {
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
-
-                  {/* BRANCH EMAIL */}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1395,8 +1328,6 @@ export default function BranchManagement() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {/* OPERATING HOURS */}
-
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Operating Hours
@@ -1412,8 +1343,6 @@ export default function BranchManagement() {
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
-
-                  {/* DATE OPENED */}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1448,8 +1377,6 @@ export default function BranchManagement() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {/* MANAGER NAME */}
-
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Manager Name
@@ -1464,8 +1391,6 @@ export default function BranchManagement() {
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
-
-                  {/* MANAGER EMAIL */}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1482,8 +1407,6 @@ export default function BranchManagement() {
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
-
-                  {/* MANAGER CONTACT */}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
