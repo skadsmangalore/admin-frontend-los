@@ -1,5 +1,7 @@
 import { ChevronLeft, ChevronRight, RefreshCw, Upload, Download, X, CheckCircle, AlertTriangle } from 'lucide-react'
 import { useRef, useState } from 'react'
+import type { Customer, CustomerActiveStatus } from '../../types'
+import { ACTIVE_STATUS_COLOR } from './customerConstants'
 
 export function Badge({ label, color }: { label: string; color: string }) {
   return (
@@ -9,6 +11,118 @@ export function Badge({ label, color }: { label: string; color: string }) {
     >
       {label}
     </span>
+  )
+}
+
+/**
+ * Same visual treatment as Badge, but an actual clickable control (used for
+ * the Active/Inactive Status column in the customer list tables). Callers
+ * are responsible for stopping propagation if the badge sits inside a
+ * clickable row.
+ */
+export function StatusToggleBadge({
+  label,
+  color,
+  onClick,
+  title,
+}: {
+  label: string
+  color: string
+  onClick: (e: React.MouseEvent) => void
+  title?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title ?? 'Click to change Active / Inactive status'}
+      className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium cursor-pointer transition-all duration-150 hover:opacity-75 hover:scale-[1.05] focus:outline-none focus-visible:ring-1"
+      style={{ background: color + '18', color, border: `1px solid ${color}30` }}
+    >
+      {label}
+    </button>
+  )
+}
+
+/**
+ * Confirmation modal for changing a customer's Active/Inactive status.
+ * Shared by every screen with a customer list/profile (Customer Details,
+ * Onboarding Requests) so the toggle behaves identically everywhere.
+ */
+export function StatusChangeModal({
+  customer,
+  onClose,
+  onConfirm,
+}: {
+  customer: Customer
+  onClose: () => void
+  onConfirm: (status: CustomerActiveStatus, reason: string) => void
+}) {
+  const [newStatus, setNewStatus] = useState<CustomerActiveStatus>(customer.status === 'Active' ? 'Inactive' : 'Active')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+
+  function confirm() {
+    if (newStatus === 'Inactive' && !reason.trim()) {
+      setError('Reason is required when deactivating a customer')
+      return
+    }
+    onConfirm(newStatus, reason.trim())
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(8, 9, 13, 0.6)' }} onClick={onClose}>
+      <div className="w-full max-w-sm rounded-lg p-5" style={{ background: '#0d1017', border: '1px solid #1a2333' }} onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-sm font-semibold mb-4" style={{ color: '#c8d8e8' }}>Change Customer Status</h3>
+
+        <div className="mb-3">
+          <span className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>Current Status</span>
+          <div className="mt-1"><Badge label={customer.status} color={ACTIVE_STATUS_COLOR[customer.status]} /></div>
+        </div>
+
+        <div className="mb-3">
+          <span className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>New Status</span>
+          <div className="flex gap-2 mt-1.5">
+            {(['Active', 'Inactive'] as CustomerActiveStatus[]).map((s) => (
+              <button
+                key={s}
+                onClick={() => setNewStatus(s)}
+                className="flex-1 py-1.5 text-[11px] font-mono rounded transition-all duration-150 hover:opacity-85"
+                style={{ background: newStatus === s ? ACTIVE_STATUS_COLOR[s] + '22' : '#121620', color: newStatus === s ? ACTIVE_STATUS_COLOR[s] : '#8c9bab', border: `1px solid ${newStatus === s ? ACTIVE_STATUS_COLOR[s] + '44' : '#1a2030'}` }}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mb-4">
+          <label className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>
+            Reason{newStatus === 'Inactive' && <span style={{ color: '#f0455f' }}> *</span>}
+          </label>
+          <textarea
+            className="w-full px-2.5 py-2 rounded text-[11px] font-mono outline-none mt-1"
+            style={{ background: '#121620', color: '#c8d8e8', border: '1px solid #1a2030' }}
+            rows={2}
+            placeholder="e.g. Customer requested deactivation"
+            value={reason}
+            onChange={(e) => { setReason(e.target.value); setError('') }}
+          />
+          {error && <div className="text-[9px] font-mono mt-1" style={{ color: '#f0455f' }}>{error}</div>}
+        </div>
+
+        <div className="flex gap-2">
+          <button onClick={onClose} className="flex-1 py-2 text-[10px] font-mono rounded transition-all duration-150 hover:opacity-85" style={{ background: '#1a2030', color: '#c8d8e8' }}>Cancel</button>
+          <button
+            onClick={confirm}
+            className="flex-1 py-2 text-[10px] font-mono rounded font-bold transition-all duration-150 hover:opacity-85"
+            style={{ background: newStatus === 'Inactive' ? '#f0455f' : '#22c55e', color: newStatus === 'Inactive' ? '#fff' : '#000' }}
+          >
+            {newStatus === 'Inactive' ? 'Deactivate' : 'Activate'}
+          </button>
+        </div>
+      </div>
+    </div>
   )
 }
 
