@@ -1,11 +1,9 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Search, Inbox, AlertTriangle } from 'lucide-react'
-import { CUSTOMERS } from '../../data'
-import type { KYCStatus } from '../../types'
 import { KYC_STATUS_COLOR, SOURCE_COLOR, ONBOARDING_PENDING_STATUSES } from './customerConstants'
 import { Badge, Pagination, DataToolbar } from './customerUI'
-import { customersToCSV, downloadCSV, parseCustomersCSV } from './customerIO'
-import { advanceOnboardingStatus, importCustomersFile, ApiUnavailableError } from './api/customerApi'
+import { customersToCSV, downloadCSV } from './customerIO'
+import { fetchCustomers, advanceOnboardingStatus, importCustomersFile } from './api/customerApi'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
 import { customersSet, customersAdded, customerUpdated } from '../../store/customersSlice'
 
@@ -17,9 +15,6 @@ interface OnboardingRequestsProps {
 
 export default function OnboardingRequests({ onViewCustomer }: OnboardingRequestsProps) {
   const dispatch = useAppDispatch()
-  // Reactive list from the Redux store (single source of truth across all
-  // three Customer Management screens), seeded from and kept in sync with
-  // the shared data.ts CUSTOMERS array so KYC.tsx etc. keep working.
   const customers = useAppSelector((s) => s.customers.items)
   const [search, setSearch] = useState('')
   const [sourceFilter, setSourceFilter] = useState('All')
@@ -27,12 +22,21 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
   const [refreshing, setRefreshing] = useState(false)
   const [actionError, setActionError] = useState('')
 
-  function handleRefresh() {
+  async function loadRequests() {
     setRefreshing(true)
-    dispatch(customersSet([...CUSTOMERS]))
-    setPage(1)
-    window.setTimeout(() => setRefreshing(false), 400)
+    setActionError('')
+    try {
+      const response = await fetchCustomers({ page: 1, pageSize: 1000 })
+      dispatch(customersSet(response.items))
+      setPage(1)
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not load onboarding requests.')
+    } finally {
+      setRefreshing(false)
+    }
   }
+
+  useEffect(() => { void loadRequests() }, [])
 
   function handleExport() {
     const rows = pending
@@ -42,30 +46,17 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
 
   /**
    * Bulk-onboard customers from a CSV file (same shape Export produces).
-   * Tries the real backend first (POST /api/customers/import); when no
-   * backend is configured yet it falls back to parsing the file locally
-   * with parseCustomersCSV, exactly like Customer Details' Import already
-   * does — kept consistent so both screens behave identically today and
-   * automatically pick up a real backend later with no UI changes.
+   * Imports through the persisted customer API.
    */
   async function handleImportFile(file: File) {
     try {
       const response = await importCustomersFile(file)
       if (response.importedCount > 0) {
-        CUSTOMERS.push(...response.imported)
         dispatch(customersAdded(response.imported))
       }
       return { importedCount: response.importedCount, skipped: response.skipped }
     } catch (err) {
-      if (!(err instanceof ApiUnavailableError)) throw err // real backend validation error - surface it as-is
-      const text = await file.text()
-      const nextIdStart = customers.length + 1
-      const { imported, skipped } = parseCustomersCSV(text, customers, nextIdStart)
-      if (imported.length > 0) {
-        CUSTOMERS.push(...imported)
-        dispatch(customersAdded(imported))
-      }
-      return { importedCount: imported.length, skipped }
+      throw err
     }
   }
 
@@ -94,26 +85,8 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
       // state machine (see POST /api/customers/{id}/kyc-status/advance).
       const updated = await advanceOnboardingStatus(id)
       dispatch(customerUpdated({ id, patch: updated }))
-      const idx = CUSTOMERS.findIndex((c) => c.id === id)
-      if (idx !== -1) CUSTOMERS[idx] = updated // keep the shared data.ts array in sync
     } catch (err) {
-      if (!(err instanceof ApiUnavailableError)) {
-        setActionError(err instanceof Error ? err.message : 'Could not update KYC status.')
-        return
-      }
-      // No backend yet — advance locally exactly as before.
-      const current = customers.find((c) => c.id === id)
-      if (!current) return
-      const next: KYCStatus = current.kycStatus === 'Pending' ? 'In Review' : 'Verified'
-      const patch = {
-        kycStatus: next,
-        kycDetails: { ...current.kycDetails, verificationDate: next === 'Verified' ? new Date().toISOString().slice(0, 10) : current.kycDetails.verificationDate },
-        activity: [...current.activity, { id: `AC-${id}-${current.activity.length + 1}`, date: new Date().toISOString().slice(0, 10), description: `KYC status moved to ${next}`, actor: 'CURRENT_USER' }],
-      }
-      dispatch(customerUpdated({ id, patch }))
-      // keep the shared data.ts array in sync since other screens (Customer Details, KYC) read from it directly
-      const idx = CUSTOMERS.findIndex((c) => c.id === id)
-      if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], ...patch }
+      setActionError(err instanceof Error ? err.message : 'Could not update KYC status.')
     }
   }
 
@@ -153,7 +126,7 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
         >
           {sources.map((s) => <option key={s}>{s}</option>)}
         </select>
-        <DataToolbar onRefresh={handleRefresh} onExport={handleExport} onImportFile={handleImportFile} refreshing={refreshing} />
+        <DataToolbar onRefresh={loadRequests} onExport={handleExport} onImportFile={handleImportFile} refreshing={refreshing} />
       </div>
 
       <div className="flex-1 overflow-y-auto">

@@ -1,105 +1,56 @@
+import { apiRequest } from "../customer/api/apiClient";
 import type { Branch, BranchFormData } from "../../types";
 
-import { branchMockData } from "../../data";
+interface BranchPageResponse {
+  items: Branch[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+}
 
-/**
- * Get all branches
- */
+const BRANCHES_PATH = "/api/branches";
+
+/** Fetches all branches from the database-backed Branch Management API. */
 export async function getBranches(): Promise<Branch[]> {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-
-  return [...branchMockData];
+  const response = await apiRequest<BranchPageResponse>(BRANCHES_PATH, {
+    query: { page: 1, pageSize: 100 },
+  });
+  return response.items;
 }
 
-/**
- * Create a new branch
- */
-export async function createBranch(
-  branchData: BranchFormData,
-): Promise<Branch> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const newBranch: Branch = {
-    id: Date.now(),
-    ...branchData,
-    status: "Active",
-  };
-
-  branchMockData.unshift(newBranch);
-
-  return newBranch;
+/** Creates a branch in the database. The backend assigns its id and status. */
+export function createBranch(data: BranchFormData): Promise<Branch> {
+  return apiRequest<Branch>(BRANCHES_PATH, {
+    method: "POST",
+    body: data,
+  });
 }
 
-/**
- * Update an existing branch
- */
-export async function updateBranch(
+/** Updates an existing database branch. */
+export function updateBranch(
   id: number,
-  branchData: BranchFormData,
+  data: BranchFormData,
 ): Promise<Branch> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const index = branchMockData.findIndex((branch) => branch.id === id);
-
-  if (index === -1) {
-    throw new Error("Branch not found");
-  }
-
-  const updatedBranch: Branch = {
-    ...branchMockData[index],
-    ...branchData,
-  };
-
-  branchMockData[index] = updatedBranch;
-
-  return updatedBranch;
+  return apiRequest<Branch>(`${BRANCHES_PATH}/${id}`, {
+    method: "PATCH",
+    body: data,
+  });
 }
 
-/**
- * Delete a branch
- */
+/** Permanently removes a database branch. */
 export async function deleteBranch(id: number): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const index = branchMockData.findIndex((branch) => branch.id === id);
-
-  if (index === -1) {
-    throw new Error("Branch not found");
-  }
-
-  branchMockData.splice(index, 1);
+  await apiRequest<null>(`${BRANCHES_PATH}/${id}`, { method: "DELETE" });
 }
 
-/**
- * Deactivate a branch
- */
-export async function deactivateBranch(id: number): Promise<Branch> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const index = branchMockData.findIndex((branch) => branch.id === id);
-
-  if (index === -1) {
-    throw new Error("Branch not found");
-  }
-
-  branchMockData[index].status = "Inactive";
-
-  return branchMockData[index];
+export function deactivateBranch(id: number): Promise<Branch> {
+  return apiRequest<Branch>(`${BRANCHES_PATH}/${id}/deactivate`, {
+    method: "POST",
+  });
 }
 
-/**
- * Activate a branch
- */
-export async function activateBranch(id: number): Promise<Branch> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-
-  const index = branchMockData.findIndex((branch) => branch.id === id);
-
-  if (index === -1) {
-    throw new Error("Branch not found");
-  }
-
-  branchMockData[index].status = "Active";
-
-  return branchMockData[index];
+export function activateBranch(id: number): Promise<Branch> {
+  return apiRequest<Branch>(`${BRANCHES_PATH}/${id}/activate`, {
+    method: "POST",
+  });
 }
