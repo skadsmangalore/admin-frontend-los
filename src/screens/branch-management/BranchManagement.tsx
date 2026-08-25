@@ -480,8 +480,6 @@ export default function BranchManagement() {
 
       <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-3 shadow-lg">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr_1fr]">
-          {/* SEARCH */}
-
           <div className="relative">
             <Search
               size={20}
@@ -500,8 +498,6 @@ export default function BranchManagement() {
             />
           </div>
 
-          {/* TYPE FILTER */}
-
           <select
             value={typeFilter}
             onChange={(event) => {
@@ -517,8 +513,6 @@ export default function BranchManagement() {
 
             <option value="Sub Branch">Sub Branch</option>
           </select>
-
-          {/* STATUS FILTER */}
 
           <select
             value={statusFilter}
@@ -536,8 +530,6 @@ export default function BranchManagement() {
             <option value="Inactive">Inactive</option>
           </select>
         </div>
-
-        {/* PAGE SIZE */}
 
         <div className="mt-4 flex items-center gap-3">
           <select
@@ -603,11 +595,7 @@ export default function BranchManagement() {
               </tr>
             </thead>
 
-            {/* TABLE BODY */}
-
             <tbody>
-              {/* LOADING */}
-
               {loading ? (
                 <tr>
                   <td
@@ -640,8 +628,6 @@ export default function BranchManagement() {
                   </td>
                 </tr>
               ) : (
-                /* DATA */
-
                 paginatedBranches.map((branch) => (
                   <tr
                     key={branch.id}
@@ -900,8 +886,6 @@ export default function BranchManagement() {
                     {/* STATUS + TYPE */}
 
                     <div className="mt-4 flex flex-wrap gap-3">
-                      {/* STATUS */}
-
                       <span
                         className={`inline-flex items-center rounded-full border px-4 py-2 text-sm font-bold ${
                           viewingBranch.status === "Active"
@@ -919,8 +903,6 @@ export default function BranchManagement() {
 
                         {viewingBranch.status}
                       </span>
-
-                      {/* TYPE */}
 
                       <span className="inline-flex items-center rounded-full border border-purple-700/40 bg-purple-500/10 px-4 py-2 text-sm font-bold text-purple-400">
                         {viewingBranch.type === "Head Office" ? "♛ " : ""}
@@ -1095,12 +1077,7 @@ export default function BranchManagement() {
               </div>
             </div>
 
-            {/* 
-          FOOTER */}
-
             <div className="flex justify-center gap-3 border-t border-[#293545] bg-[#0d121a] px-6 py-5">
-              {/* EDIT */}
-
               <button
                 type="button"
                 onClick={() => {
@@ -1112,8 +1089,6 @@ export default function BranchManagement() {
                 <Pencil size={17} />
                 Edit Branch
               </button>
-
-              {/* CLOSE */}
 
               <button
                 type="button"
@@ -1160,13 +1135,7 @@ export default function BranchManagement() {
 
             {/* FORM */}
 
-            {/* FORM */}
-
             <div className="space-y-6 p-6">
-              {/* ======================================================
-      BASIC INFORMATION
-  ======================================================= */}
-
               <div className="rounded-xl border border-[#293545] bg-[#0d121a] p-5">
                 <div className="mb-5 border-b border-[#293545] pb-3">
                   <h3 className="text-base font-bold text-[#8ea5ff]">
@@ -1262,10 +1231,6 @@ export default function BranchManagement() {
                 </div>
               </div>
 
-              {/* ======================================================
-      CONTACT INFORMATION
-  ======================================================= */}
-
               <div className="rounded-xl border border-[#293545] bg-[#0d121a] p-5">
                 <div className="mb-5 border-b border-[#293545] pb-3">
                   <h3 className="text-base font-bold text-[#8ea5ff]">
@@ -1312,9 +1277,6 @@ export default function BranchManagement() {
                   </div>
                 </div>
               </div>
-              {/* ======================================================
-      ADDITIONAL DETAILS
-  ======================================================= */}
 
               <div className="rounded-xl border border-[#293545] bg-[#0d121a] p-5">
                 <div className="mb-5 border-b border-[#293545] pb-3">
@@ -1360,10 +1322,6 @@ export default function BranchManagement() {
                   </div>
                 </div>
               </div>
-
-              {/* ======================================================
-      MANAGER FOR THIS BRANCH
-  ======================================================= */}
 
               <div className="rounded-xl border border-[#293545] bg-[#0d121a] p-5">
                 <div className="mb-5 border-b border-[#293545] pb-3">

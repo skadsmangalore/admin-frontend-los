@@ -15,16 +15,20 @@ export default function KYCScreen() {
   const dispatch = useAppDispatch();
   const customers = useAppSelector((s) => s.customers.items);
 
-  // Left-side customer queue.
   const pending = customers.filter((c) => c.kycStatus !== "Verified");
-  const [queueFilter, setQueueFilter] = useState<"pending" | "all">("pending");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "Pending" | "In Review" | "Verified" | "Rejected"
+  >("all");
+  const [typeFilter, setTypeFilter] = useState<
+    "all" | "Individual" | "Organisation"
+  >("all");
+
   const [selected, setSelected] = useState<string | null>(
     pending[0]?.id ?? customers[0]?.id ?? null,
   );
-
+  const [showCustomerList, setShowCustomerList] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [showRejectBox, setShowRejectBox] = useState(false);
-  // Right-side tabs.
   const [activeTab, setActiveTab] = useState<"kyc" | "ekyc">("kyc");
 
   const detail = customers.find((c) => c.id === selected) ?? null;
@@ -94,10 +98,11 @@ export default function KYCScreen() {
     }
   }
 
-  // Moving into the KYC screen means the customer has entered review.
   function startKYCReview(customer: Customer) {
     setSelected(customer.id);
     setActiveTab("kyc");
+
+    setShowCustomerList(false);
 
     if (customer.kycStatus === "Pending") {
       updateCustomer(
@@ -108,14 +113,41 @@ export default function KYCScreen() {
     }
   }
 
-  const visibleCustomers = queueFilter === "pending" ? pending : customers;
+  const baseList =
+    statusFilter === "all"
+      ? customers
+      : customers.filter((c) => c.kycStatus === statusFilter);
+
+  const visibleCustomers =
+    typeFilter === "all"
+      ? baseList
+      : baseList.filter((c) => c.type === typeFilter);
 
   return (
     <div className="flex h-full" style={{ minHeight: 0 }}>
       {/* ------------------------------------------------------------------ */}
       {/* LEFT: Customer list                                                */}
       {/* ------------------------------------------------------------------ */}
+
+      {/* Mobile Backdrop */}
+      {showCustomerList && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          onClick={() => setShowCustomerList(false)}
+        />
+      )}
+
+      {/* Customer List */}
       <div
+        className={`
+      fixed md:relative
+      top-0 left-0
+      h-full
+      z-50 md:z-auto
+      transition-transform duration-300
+      ${showCustomerList ? "translate-x-0" : "-translate-x-full"}
+      md:translate-x-0
+    `}
         style={{
           width: 260,
           borderRight: "1px solid #1a2030",
@@ -127,6 +159,14 @@ export default function KYCScreen() {
           className="px-4 py-3"
           style={{ borderBottom: "1px solid #1a2030" }}
         >
+          <div className="flex justify-end items-end md:hidden mb-2">
+            <button
+              onClick={() => setShowCustomerList(false)}
+              style={{ color: "#c8d8e8" }}
+            >
+              ✕
+            </button>
+          </div>
           <div
             className="text-[9px] font-mono uppercase tracking-wider"
             style={{ color: "#3a5060" }}
@@ -140,34 +180,65 @@ export default function KYCScreen() {
           >
             {pending.length} pending review
           </div>
-
           <div
             className="flex mt-2 rounded overflow-hidden"
             style={{ border: "1px solid #1a2030", width: "fit-content" }}
           >
             <button
-              onClick={() => setQueueFilter("pending")}
+              onClick={() => setTypeFilter("all")}
               className="px-2.5 py-1 text-[9px] font-mono"
               style={{
-                background:
-                  queueFilter === "pending" ? "#1a2030" : "transparent",
-                color: queueFilter === "pending" ? "#c8d8e8" : "#698199",
+                background: typeFilter === "all" ? "#1a2030" : "transparent",
+                color: typeFilter === "all" ? "#c8d8e8" : "#698199",
               }}
             >
-              Pending
+              All
             </button>
 
             <button
-              onClick={() => setQueueFilter("all")}
+              onClick={() => setTypeFilter("Individual")}
               className="px-2.5 py-1 text-[9px] font-mono"
               style={{
-                background: queueFilter === "all" ? "#1a2030" : "transparent",
-                color: queueFilter === "all" ? "#c8d8e8" : "#698199",
+                background:
+                  typeFilter === "Individual" ? "#1a2030" : "transparent",
+                color: typeFilter === "Individual" ? "#c8d8e8" : "#698199",
               }}
             >
-              All ({customers.length})
+              Individual
+            </button>
+
+            <button
+              onClick={() => setTypeFilter("Organisation")}
+              className="px-2.5 py-1 text-[9px] font-mono"
+              style={{
+                background:
+                  typeFilter === "Organisation" ? "#1a2030" : "transparent",
+                color: typeFilter === "Organisation" ? "#c8d8e8" : "#698199",
+              }}
+            >
+              Organisation
             </button>
           </div>
+
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as typeof statusFilter)
+            }
+            className="mt-2 px-2 py-1 text-[9px] font-mono rounded outline-none"
+            style={{
+              background: "#0a0f1a",
+              border: "1px solid #1a2030",
+              color: "#c8d8e8",
+              width: "fit-content",
+            }}
+          >
+            <option value="all">All ({customers.length})</option>
+            <option value="Pending">Pending</option>
+            <option value="In Review">In Review</option>
+            <option value="Verified">Verified</option>
+            <option value="Rejected">Rejected</option>
+          </select>
         </div>
 
         <div className="py-2">
@@ -250,6 +321,11 @@ export default function KYCScreen() {
       {detail ? (
         <div className="flex-1 overflow-y-auto">
           <div className="p-5 space-y-5">
+            <div className="md:hidden mb-4 text-[10px]">
+              <button onClick={() => setShowCustomerList(true)}>
+                ☰  Customers
+              </button>
+            </div>
             {/* Customer header */}
             <div className="flex items-start justify-between">
               <div>
@@ -458,7 +534,6 @@ export default function KYCScreen() {
               </button>
             </div>
 
-            {/* Tab content — swapped based on activeTab */}
             {activeTab === "kyc" ? (
               <KYCTab
                 customer={detail}

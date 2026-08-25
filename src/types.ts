@@ -23,7 +23,6 @@ export type Screen =
   | "reports-mis"
   | "user-role-management"
   | "branch-management";
-    
 
 // ═════════════════════════════════════════════════════════════════════════════
 // CUSTOMER TYPES (ENHANCED)
@@ -46,8 +45,6 @@ export type EmploymentType =
   | "Pensioner"
   | "Other";
 export type AddressType = "Permanent" | "Current" | "Office";
-// NOTE: kept the exact same values KYC.tsx already depends on ('Pending' | 'In Review' | 'Verified' | 'Rejected');
-// only 'Expired' is newly added, which is additive and safe for that module's existing comparisons.
 export type KYCStatus =
   | "Pending"
   | "In Review"
@@ -105,49 +102,53 @@ export interface CustomerActivityEntry {
   actor?: string;
 }
 
+export interface Signatory {
+  id: string;
+  name: string;
+  designation: string;
+  pan: string;
+  aadhaar: string;
+  documents: CustomerDocumentRecord[];
+}
+
 export interface Customer {
   // ── System / Identity ──────────────────────────────────────────────
-  id: string; // Customer ID — system generated
-  type: CustomerType; // Customer Type *
-  status: CustomerActiveStatus; // Customer Status * (Active/Inactive)
+  id: string;
+  type: CustomerType;
+  status: CustomerActiveStatus;
   statusReason?: string;
   statusChangedDate?: string;
   statusChangedBy?: string;
-  source: CustomerSource; // Customer Source *
-  consumerAppCustomerId?: string; // present only when source = Consumer App
-  registeredBranch?: string; // present when source = Branch
-  createdAt: string; // Registration Date [SYSTEM]
-  createdBy: string; // Created By [SYSTEM]
-  updatedAt?: string; // Last Updated Date [SYSTEM]
+  source: CustomerSource;
+  consumerAppCustomerId?: string;
+  registeredBranch?: string;
+  createdAt: string;
+  createdBy: string;
+  updatedAt?: string;
   updatedBy?: string;
 
-  // ── Personal / Legal Information ───────────────────────────────────
-  name: string; // Full Name / Legal Name *
-  dob: string; // DOB / Incorporation Date *
+  name: string;
+  dob: string;
   gender?: Gender;
-  pan: string; // PAN *
-  aadhaar: string; // Aadhaar / VID Reference *
+  pan: string;
+  aadhaar: string;
 
-  // ── Contact Information ─────────────────────────────────────────────
-  mobile: string; // Mobile Number *
-  email: string; // Email *
+  mobile: string;
+  email: string;
 
-  // ── Address ──────────────────────────────────────────────────────────
   address: CustomerAddress;
 
-  // ── Employment / Business Profile ───────────────────────────────────
   employment: CustomerEmployment;
 
-  // ── Financial Profile ────────────────────────────────────────────────
   financial: CustomerFinancial;
 
-  // ── KYC ──────────────────────────────────────────────────────────────
-  kycStatus: KYCStatus; // flat — depended on by KYC.tsx, kept unchanged in name
-  kycDetails: CustomerKYCDetails; // supplementary KYC Summary fields
+  kycStatus: KYCStatus;
+  kycDetails: CustomerKYCDetails;
 
-  // ── Documents & Activity ─────────────────────────────────────────────
   documents: CustomerDocumentRecord[];
   activity: CustomerActivityEntry[];
+  entityDocuments?: CustomerDocumentRecord[];
+  signatories?: Signatory[];
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

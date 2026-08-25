@@ -2,18 +2,16 @@ import type { Branch, BranchFormData } from "../../types";
 
 import { branchMockData } from "../../data";
 
-/**
- * Get all branches
- */
+// Get all branches
+
 export async function getBranches(): Promise<Branch[]> {
   await new Promise((resolve) => setTimeout(resolve, 500));
 
   return [...branchMockData];
 }
 
-/**
- * Create a new branch
- */
+// Create a new branch
+
 export async function createBranch(
   branchData: BranchFormData,
 ): Promise<Branch> {
@@ -30,9 +28,8 @@ export async function createBranch(
   return newBranch;
 }
 
-/**
- * Update an existing branch
- */
+// Update an existing branch
+
 export async function updateBranch(
   id: number,
   branchData: BranchFormData,
@@ -55,9 +52,8 @@ export async function updateBranch(
   return updatedBranch;
 }
 
-/**
- * Delete a branch
- */
+// Delete a branch
+
 export async function deleteBranch(id: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -70,9 +66,8 @@ export async function deleteBranch(id: number): Promise<void> {
   branchMockData.splice(index, 1);
 }
 
-/**
- * Deactivate a branch
- */
+//  Deactivate a branch
+
 export async function deactivateBranch(id: number): Promise<Branch> {
   await new Promise((resolve) => setTimeout(resolve, 300));
 
@@ -87,9 +82,8 @@ export async function deactivateBranch(id: number): Promise<Branch> {
   return branchMockData[index];
 }
 
-/**
- * Activate a branch
- */
+//  Activate a branch
+
 export async function activateBranch(id: number): Promise<Branch> {
   await new Promise((resolve) => setTimeout(resolve, 300));
 

@@ -1,12 +1,25 @@
-import type { Customer, CustomerDocumentRecord, DocumentStatus } from "../../types";
+import type {
+  Customer,
+  CustomerDocumentRecord,
+  DocumentStatus,
+  Signatory,
+} from "../../types";
 
 export const REQUIRED_DOC_TYPES = [
   "PAN Card",
   "Aadhaar Card",
   "Income Proof",
-  "Bank Statements",
   "Address Proof",
+  "Signature",
   "Photo",
+];
+
+export const REQUIRED_ENTITY_DOC_TYPES = [
+  "Certificate of Incorporation",
+  "GST Certificate",
+  "Company PAN",
+  "MOA/AOA",
+  "Registered Address Proof",
 ];
 
 export const DOC_COLOR: Record<DocumentStatus, string> = {
@@ -27,7 +40,20 @@ export function docFor(
   return customer.documents.find((d) => d.type === type);
 }
 
-// Verify or reject a single document.
+export function entityDocFor(
+  customer: Customer,
+  type: string,
+): CustomerDocumentRecord | undefined {
+  return customer.entityDocuments?.find((d) => d.type === type);
+}
+
+export function signatoryDocFor(
+  signatory: Signatory,
+  type: string,
+): CustomerDocumentRecord | undefined {
+  return signatory.documents.find((d) => d.type === type);
+}
+
 export function verifyDocumentApi(
   doc: CustomerDocumentRecord,
   outcome: "Verified" | "Rejected",
@@ -83,7 +109,7 @@ export function saveKycNotesApi(
   });
 }
 
-// ---- eKYC: Aadhaar OTP -------------------------------------------------------
+// eKYC: Aadhaar OTP
 
 export function requestAadhaarOtpApi(): Promise<void> {
   return new Promise((resolve) => {
@@ -97,7 +123,10 @@ export function checkAadhaarOtpApi(
   return new Promise((resolve) => {
     window.setTimeout(() => {
       if (otp !== "123456") {
-        resolve({ success: false, error: "Incorrect OTP. Demo code is 123456." });
+        resolve({
+          success: false,
+          error: "Incorrect OTP. Demo code is 123456.",
+        });
         return;
       }
       resolve({ success: true });
@@ -105,7 +134,6 @@ export function checkAadhaarOtpApi(
   });
 }
 
-// Build the document record for a customer once Aadhaar OTP is verified.
 export function buildAadhaarVerifiedDoc(
   customerId: string,
   existing: CustomerDocumentRecord | undefined,
@@ -122,17 +150,14 @@ export function buildAadhaarVerifiedDoc(
   };
 }
 
-// ---- eKYC: Face verification -------------------------------------------------
+// eKYC: Face verification
 
-// Submit the captured face photo for verification — demo only.
 export function submitFaceVerificationApi(): Promise<void> {
   return new Promise((resolve) => {
-    // Demo response only. Replace this with the real face/video KYC API.
     window.setTimeout(resolve, 1200);
   });
 }
 
-// Build the document record for a customer once face verification is done.
 export function buildFaceVerifiedDoc(
   customerId: string,
   existing: CustomerDocumentRecord | undefined,

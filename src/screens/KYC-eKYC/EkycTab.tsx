@@ -18,9 +18,11 @@ interface EKYCTabProps {
 }
 
 export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
-
-  const [otpStep, setOtpStep] = useState<"idle" | "sent" | "checking">("idle");
-  const [aadhaarNumber, setAadhaarNumber] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpSendLoading, setOtpSendLoading] = useState(false);
+  const [otpVerifyLoading, setOtpVerifyLoading] = useState(false);
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
   const [otpInput, setOtpInput] = useState("");
   const [otpError, setOtpError] = useState("");
 
@@ -36,18 +38,30 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
   // eKYC: Aadhaar OTP demo
   // ---------------------------------------------------------------------------
 
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+
+    const timer = setInterval(() => {
+      setResendTimer((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [resendTimer]);
+
   function sendAadhaarOtp() {
     setOtpError("");
 
-    if (!/^\d{12}$/.test(aadhaarNumber)) {
-      setOtpError("Enter a valid 12-digit Aadhaar number.");
+    if (!customer.aadhaar) {
+      setOtpError("Aadhaar number not available.");
       return;
     }
 
-    setOtpStep("checking");
+    setOtpSendLoading(true);
 
     requestAadhaarOtpApi().then(() => {
-      setOtpStep("sent");
+      setOtpSent(true);
+      setOtpSendLoading(false);
+      setResendTimer(30);
     });
   }
 
@@ -59,26 +73,24 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
       return;
     }
 
-    setOtpStep("checking");
+    setOtpVerifyLoading(true);
 
     checkAadhaarOtpApi(otpInput).then((result) => {
       if (!result.success) {
         setOtpError(result.error ?? "Incorrect OTP. Demo code is 123456.");
-        setOtpStep("sent");
+        setOtpVerifyLoading(false);
         return;
       }
 
-      const existing = docFor(customer, "Aadhaar Card");
+      const existing = docFor(customer, "Aadhaar");
       const updatedDoc = buildAadhaarVerifiedDoc(
         customer.id,
         existing,
-        aadhaarNumber,
+        customer.aadhaar,
       );
 
       const nextDocs = existing
-        ? customer.documents.map((d) =>
-            d.type === "Aadhaar Card" ? updatedDoc : d,
-          )
+        ? customer.documents.map((d) => (d.type === "Aadhaar" ? updatedDoc : d))
         : [...customer.documents, updatedDoc];
 
       onUpdateCustomer(
@@ -86,8 +98,8 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
         "Aadhaar verified via OTP eKYC",
       );
 
-      setOtpStep("idle");
-      setAadhaarNumber("");
+      setOtpVerified(true);
+      setOtpVerifyLoading(false);
       setOtpInput("");
     });
   }
@@ -95,62 +107,65 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
   // ---------------------------------------------------------------------------
   // eKYC: Face capture
   // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (!cameraOpen) return;
+
+    const timer = setTimeout(() => {
+      if (videoRef.current && cameraStreamRef.current) {
+        videoRef.current.srcObject = cameraStreamRef.current;
+
+        videoRef.current.play().catch((err) => {
+          console.error("Video play error:", err);
+        });
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [cameraOpen]);
 
   async function startCamera() {
     setFaceError("");
 
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setFaceError("Camera access is not supported by this browser.");
-      return;
-    }
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
+        video: true,
         audio: false,
       });
 
       cameraStreamRef.current = stream;
-
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-
       setFacePhoto(null);
       setCameraOpen(true);
-    } catch {
-      setFaceError(
-        "Unable to access the camera. Please allow camera permission and try again.",
-      );
+    } catch (error) {
+      console.error(error);
+      setFaceError("Unable to access camera.");
     }
   }
-
   function stopCamera() {
     cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
     cameraStreamRef.current = null;
     setCameraOpen(false);
   }
-
   function captureFacePhoto() {
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
     if (!video || !canvas) return;
 
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
 
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    const ctx = canvas.getContext("2d");
 
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const image = canvas.toDataURL("image/jpeg", 0.9);
+    if (!ctx) return;
 
-    setFacePhoto(image);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const imageData = canvas.toDataURL("image/jpeg", 0.9);
+
+    setFacePhoto(imageData);
+
     stopCamera();
   }
-
   function retakeFacePhoto() {
     setFacePhoto(null);
     setFaceError("");
@@ -228,52 +243,50 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
         </div>
 
         <div className="p-4">
-          {otpStep === "idle" && (
+          <div
+            className="text-[9px] font-mono mb-2"
+            style={{ color: "#698199" }}
+          >
+            Aadhaar Number
+          </div>
+
+          <div
+            className="mb-3 px-3 py-2 rounded text-[10px] font-mono"
+            style={{
+              background: "#121620",
+              border: "1px solid #1a2030",
+              color: "#c8d8e8",
+            }}
+          >
+            XXXX-XXXX-{customer.aadhaar.slice(-4)}
+          </div>
+
+          {!otpVerified && (
+            <button
+              onClick={sendAadhaarOtp}
+              disabled={otpSendLoading || otpSent}
+              className="w-full py-1.5 text-[9px] font-mono rounded mb-3 cursor-pointer"
+              style={{
+                background: "#5ba3ff22",
+                color: "#5ba3ff",
+                border: "1px solid #5ba3ff44",
+              }}
+            >
+              {otpSendLoading
+                ? "Sending..."
+                : otpSent
+                  ? "OTP Sent"
+                  : "Send OTP"}
+            </button>
+          )}
+
+          {otpSent && !otpVerified && (
             <>
-              <div className="text-[9px] font-mono mb-2" style={{ color: "#698199" }}>
-                Enter the customer's Aadhaar number to start electronic
-                verification.
-              </div>
-
-              <input
-                placeholder="12-digit Aadhaar number"
-                value={aadhaarNumber}
-                maxLength={12}
-                onChange={(e) =>
-                  setAadhaarNumber(e.target.value.replace(/\D/g, ""))
-                }
-                className="w-full px-2 py-1.5 text-[10px] font-mono rounded mb-2 outline-none"
-                style={{
-                  background: "#121620",
-                  border: "1px solid #1a2030",
-                  color: "#c8d8e8",
-                }}
-              />
-
-              <button
-                onClick={sendAadhaarOtp}
-                className="w-3/4 py-1.5 text-[9px] font-mono rounded"
-                style={{
-                  background: "#5ba3ff22",
-                  color: "#5ba3ff",
-                  border: "1px solid #5ba3ff44",
-                }}
+              <div
+                className="text-[9px] font-mono mb-2"
+                style={{ color: "#698199" }}
               >
-                Send OTP
-              </button>
-            </>
-          )}
-
-          {otpStep === "checking" && (
-            <div className="text-[9px] font-mono" style={{ color: "#5ba3ff" }}>
-              Processing…
-            </div>
-          )}
-
-          {otpStep === "sent" && (
-            <>
-              <div className="text-[9px] font-mono mb-2" style={{ color: "#22c55e" }}>
-                OTP sent successfully. Enter the OTP to continue.
+                Enter OTP
               </div>
 
               <input
@@ -289,26 +302,68 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
                 }}
               />
 
+              <div
+                className="text-[9px] font-mono mb-3"
+                style={{ color: "#698199" }}
+              >
+                {resendTimer > 0 ? (
+                  `Resend OTP: ${resendTimer}s`
+                ) : (
+                  <button
+                    onClick={sendAadhaarOtp}
+                    disabled={otpSendLoading}
+                    className="underline cursor-pointer"
+                    style={{
+                      color: "#5ba3ff",
+                      background: "none",
+                      border: "none",
+                    }}
+                  >
+                    Resend OTP
+                  </button>
+                )}
+              </div>
+
               <button
                 onClick={verifyAadhaarOtp}
-                className="w-full py-1.5 text-[9px] font-mono rounded"
+                disabled={otpVerifyLoading}
+                className="w-full py-1.5 text-[9px] font-mono rounded cursor-pointer"
                 style={{
                   background: "#22c55e22",
                   color: "#22c55e",
                   border: "1px solid #22c55e44",
                 }}
               >
-                Verify OTP
+                {otpVerifyLoading ? "Verifying..." : "Verify OTP"}
               </button>
-
-              <div className="text-[8px] font-mono mt-1" style={{ color: "#3a5060" }}>
-                Demo code: 123456
-              </div>
             </>
           )}
 
+          {otpVerified && (
+            <div
+              className="w-full py-1.5 text-[9px] font-mono rounded text-center"
+              style={{
+                background: "#22c55e22",
+                color: "#22c55e",
+                border: "1px solid #22c55e44",
+              }}
+            >
+              ✓ Aadhaar Verified
+            </div>
+          )}
+
+          <div
+            className="text-[8px] font-mono mt-2"
+            style={{ color: "#3a5060" }}
+          >
+            Demo OTP: 123456
+          </div>
+
           {otpError && (
-            <div className="text-[9px] font-mono mt-1.5" style={{ color: "#f0455f" }}>
+            <div
+              className="text-[9px] font-mono mt-2"
+              style={{ color: "#f0455f" }}
+            >
               {otpError}
             </div>
           )}
@@ -336,43 +391,35 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
         </div>
 
         <div className="p-4">
-          <div className="text-[9px] font-mono mb-3" style={{ color: "#698199" }}>
-            Capture a live customer photo. The captured image can later be
-            sent to the backend/AI face-verification service.
+          <div
+            className="text-[9px] font-mono mb-3"
+            style={{ color: "#698199" }}
+          >
+            Capture a live customer photo.
           </div>
 
           <canvas ref={canvasRef} className="hidden" />
 
           {cameraOpen && (
-            <div
-              className="rounded-lg overflow-hidden mb-3"
-              style={{
-                border: "1px solid #1a2030",
-                background: "#05080d",
-              }}
-            >
+            <div className="mb-3">
               <video
                 ref={videoRef}
                 autoPlay
                 playsInline
                 muted
-                className="w-full max-h-80 object-contain"
+                width={50}
+                height={50}
+                className="w-1/2 rounded-lg border bg-black"
               />
             </div>
           )}
 
           {facePhoto && !cameraOpen && (
-            <div
-              className="rounded-lg overflow-hidden mb-3"
-              style={{
-                border: "1px solid #1a2030",
-                background: "#05080d",
-              }}
-            >
+            <div className="mb-3">
               <img
                 src={facePhoto}
-                alt="Captured customer"
-                className="w-full max-h-80 object-contain"
+                alt="Captured"
+                className="w-1/2 rounded-lg border"
               />
             </div>
           )}
@@ -380,12 +427,12 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
           <div className="flex gap-2">
             {!cameraOpen && !facePhoto && (
               <button
-                onClick={() => void startCamera()}
+                onClick={startCamera}
                 className="flex-1 py-1.5 text-[9px] font-mono rounded"
                 style={{
-                  background: "#8b5cf622",
-                  color: "#8b5cf6",
-                  border: "1px solid #8b5cf644",
+                  background: "#1a2030",
+                  color: "#c8d8e8",
+                  border: "1px solid #1a2030",
                 }}
               >
                 Open Camera
@@ -398,9 +445,9 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
                   onClick={captureFacePhoto}
                   className="flex-1 py-1.5 text-[9px] font-mono rounded"
                   style={{
-                    background: "#8b5cf622",
-                    color: "#8b5cf6",
-                    border: "1px solid #8b5cf644",
+                    background: "#1a2030",
+                    color: "#c8d8e8",
+                    border: "1px solid #1a2030",
                   }}
                 >
                   Capture Photo
@@ -408,10 +455,10 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
 
                 <button
                   onClick={stopCamera}
-                  className="px-3 py-1.5 text-[9px] font-mono rounded"
+                  className="flex-1 py-1.5 text-[9px] font-mono rounded"
                   style={{
                     background: "#1a2030",
-                    color: "#698199",
+                    color: "#c8d8e8",
                     border: "1px solid #1a2030",
                   }}
                 >
@@ -440,27 +487,36 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
                   disabled={faceStep === "checking"}
                   className="flex-1 py-1.5 text-[9px] font-mono rounded"
                   style={{
-                    background: faceStep === "checking" ? "#1a2030" : "#22c55e22",
+                    background:
+                      faceStep === "checking" ? "#1a2030" : "#22c55e22",
                     color: faceStep === "checking" ? "#3a5060" : "#22c55e",
                     border: "1px solid #22c55e44",
                   }}
                 >
-                  {faceStep === "checking" ? "Verifying…" : "Submit for Verification"}
+                  {faceStep === "checking"
+                    ? "Verifying…"
+                    : "Submit for Verification"}
                 </button>
               </>
             )}
           </div>
 
           {faceError && (
-            <div className="text-[9px] font-mono mt-2" style={{ color: "#f0455f" }}>
+            <div
+              className="text-[9px] font-mono mt-2"
+              style={{ color: "#f0455f" }}
+            >
               {faceError}
             </div>
           )}
 
           {facePhoto && faceStep === "idle" && (
-            <div className="text-[8px] font-mono mt-2" style={{ color: "#3a5060" }}>
-              Photo captured successfully. Submit it for the demo
-              verification response.
+            <div
+              className="text-[8px] font-mono mt-2"
+              style={{ color: "#3a5060" }}
+            >
+              Photo captured successfully. Submit it for the demo verification
+              response.
             </div>
           )}
         </div>

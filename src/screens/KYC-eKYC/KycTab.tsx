@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import type { Customer, CustomerDocumentRecord } from "../../types";
+import type { Customer, CustomerDocumentRecord, Signatory } from "../../types";
 import {
   REQUIRED_DOC_TYPES,
+  REQUIRED_ENTITY_DOC_TYPES,
   DOC_COLOR,
   docFor,
+  entityDocFor,
+  signatoryDocFor,
   verifyDocumentApi,
   approveKycApi,
   rejectKycApi,
@@ -45,6 +48,131 @@ function WorkflowStep({
   );
 }
 
+interface DocumentCardProps {
+  docType: string;
+  doc?: CustomerDocumentRecord;
+  viewed: boolean;
+  onView: (doc: CustomerDocumentRecord) => void;
+  onVerify: (docType: string) => void;
+  onReject: (docType: string) => void;
+}
+
+function DocumentCard({
+  docType,
+  doc,
+  viewed,
+  onView,
+  onVerify,
+  onReject,
+}: DocumentCardProps) {
+  const status = doc?.status ?? "Missing";
+  const color = DOC_COLOR[status];
+
+  return (
+    <div
+      className="p-3 rounded"
+      style={{
+        background: "#0a0f1a",
+        border: `1px solid ${color}30`,
+      }}
+    >
+      <div className="flex items-start justify-between mb-2">
+        <span className="text-[10px] font-medium" style={{ color: "#c8d8e8" }}>
+          {docType}
+        </span>
+
+        <span
+          className="text-[8px] font-mono px-1 py-0.5 rounded"
+          style={{
+            color,
+            background: color + "18",
+            border: `1px solid ${color}44`,
+          }}
+        >
+          {status}
+        </span>
+      </div>
+
+      {!doc && (
+        <div className="text-[9px] font-mono" style={{ color: "#6a8298" }}>
+          Not uploaded
+        </div>
+      )}
+
+      {doc && status === "Verified" && (
+        <div>
+          <div className="text-[9px] font-mono" style={{ color: "#3a5060" }}>
+            VerifiedDate: {doc.verifiedDate}
+          </div>
+          <div className="text-[9px] font-mono" style={{ color: "#3a5060" }}>
+            VerifiedBy: {doc.verifiedBy}
+          </div>
+
+          <button
+            onClick={() => onView(doc)}
+            className="w-full py-1 text-[9px] font-mono rounded mt-2"
+            style={{
+              background: "#5ba3ff22",
+              color: "#5ba3ff",
+              border: "1px solid #5ba3ff44",
+            }}
+          >
+            View Document
+          </button>
+        </div>
+      )}
+
+      {doc && (status === "Pending" || status === "Rejected") && (
+        <div className="mt-1 space-y-1">
+          <button
+            onClick={() => onView(doc)}
+            className="w-full py-1 text-[9px] font-mono rounded"
+            style={{
+              background: "#5ba3ff22",
+              color: "#5ba3ff",
+              border: "1px solid #5ba3ff44",
+            }}
+          >
+            {viewed ? "Document Viewed ✓" : "View Document"}
+          </button>
+
+          <div className="flex gap-1">
+            <button
+              onClick={() => onVerify(docType)}
+              disabled={!viewed}
+              title={!viewed ? "Open the document first" : ""}
+              className="flex-1 py-1 text-[9px] font-mono rounded"
+              style={{
+                background: viewed ? "#22c55e22" : "#1a2030",
+                color: viewed ? "#22c55e" : "#3a5060",
+                border: `1px solid ${viewed ? "#22c55e44" : "#1a2030"}`,
+                cursor: viewed ? "pointer" : "not-allowed",
+              }}
+            >
+              Verify
+            </button>
+
+            <button
+              onClick={() => onReject(docType)}
+              disabled={!viewed}
+              title={!viewed ? "Open the document first" : ""}
+              className="flex-1 py-1 text-[9px] font-mono rounded"
+              style={{
+                background: viewed ? "#f0455f22" : "#1a2030",
+                color: viewed ? "#f0455f" : "#3a5060",
+                border: `1px solid ${viewed ? "#f0455f44" : "#1a2030"}`,
+                cursor: viewed ? "pointer" : "not-allowed",
+              }}
+            >
+              Reject
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface KYCTabProps {
   customer: Customer;
   onUpdateCustomer: (
@@ -59,11 +187,17 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [fileUrls] = useState<Record<string, string>>({});
   const [viewedDocs, setViewedDocs] = useState<Set<string>>(new Set());
+  const [expandedSignatories, setExpandedSignatories] = useState<Set<string>>(
+    new Set(),
+  );
+
+  const isOrganisation = customer.type === "Organisation";
 
   useEffect(() => {
     setNotes("");
     setShowRejectBox(false);
     setRejectReason("");
+    setExpandedSignatories(new Set());
   }, [customer.id]);
 
   function getDocumentUrl(doc: CustomerDocumentRecord) {
@@ -80,28 +214,108 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
     setViewedDocs((prev) => new Set(prev).add(doc.id));
   }
 
-  function reviewDocument(docType: string, outcome: "Verified" | "Rejected") {
-    const existing = docFor(customer, docType);
-    if (!existing) return;
-
-    if (!viewedDocs.has(existing.id)) return;
-
-    verifyDocumentApi(existing, outcome).then((updatedDoc) => {
-      const nextDocs = customer.documents.map((d) =>
-        d.type === docType ? updatedDoc : d,
-      );
-
-      onUpdateCustomer({ documents: nextDocs }, `${docType} marked ${outcome}`);
+  function toggleSignatory(id: string) {
+    setExpandedSignatories((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
     });
   }
 
-  const allVerified = REQUIRED_DOC_TYPES.every(
-    (type) => docFor(customer, type)?.status === "Verified",
-  );
+  function reviewDoc(
+    docs: CustomerDocumentRecord[],
+    docType: string,
+    outcome: "Verified" | "Rejected",
+    applyPatch: (nextDocs: CustomerDocumentRecord[]) => void,
+    activityDescription: string,
+  ) {
+    const existing = docs.find((d) => d.type === docType);
+    if (!existing) return;
+    if (!viewedDocs.has(existing.id)) return;
 
-  const hasRejected = REQUIRED_DOC_TYPES.some(
-    (type) => docFor(customer, type)?.status === "Rejected",
-  );
+    verifyDocumentApi(existing, outcome).then((updatedDoc) => {
+      const nextDocs = docs.map((d) => (d.type === docType ? updatedDoc : d));
+      applyPatch(nextDocs);
+      onUpdateCustomer({}, activityDescription);
+    });
+  }
+
+  // Individual documents
+  function reviewCustomerDocument(
+    docType: string,
+    outcome: "Verified" | "Rejected",
+  ) {
+    reviewDoc(
+      customer.documents,
+      docType,
+      outcome,
+      (nextDocs) => onUpdateCustomer({ documents: nextDocs }, ""),
+      `${docType} marked ${outcome}`,
+    );
+  }
+
+  // Organisation documents
+  function reviewEntityDocument(
+    docType: string,
+    outcome: "Verified" | "Rejected",
+  ) {
+    reviewDoc(
+      customer.entityDocuments ?? [],
+      docType,
+      outcome,
+      (nextDocs) => onUpdateCustomer({ entityDocuments: nextDocs }, ""),
+      `Entity document ${docType} marked ${outcome}`,
+    );
+  }
+
+  function reviewSignatoryDocument(
+    signatoryId: string,
+    docType: string,
+    outcome: "Verified" | "Rejected",
+  ) {
+    const signatory = customer.signatories?.find((s) => s.id === signatoryId);
+    if (!signatory) return;
+
+    reviewDoc(
+      signatory.documents,
+      docType,
+      outcome,
+      (nextDocs) => {
+        const nextSignatories = (customer.signatories ?? []).map((s) =>
+          s.id === signatoryId ? { ...s, documents: nextDocs } : s,
+        );
+        onUpdateCustomer({ signatories: nextSignatories }, "");
+      },
+      `${signatory.name}: ${docType} marked ${outcome}`,
+    );
+  }
+
+  const entityVerified = isOrganisation
+    ? REQUIRED_ENTITY_DOC_TYPES.every(
+        (t) => entityDocFor(customer, t)?.status === "Verified",
+      )
+    : true;
+
+  const signatories = customer.signatories ?? [];
+
+  const signatoriesVerified = isOrganisation
+    ? signatories.length > 0 &&
+      signatories.every((s) =>
+        REQUIRED_DOC_TYPES.every(
+          (t) => signatoryDocFor(s, t)?.status === "Verified",
+        ),
+      )
+    : true;
+
+  const allVerified = isOrganisation
+    ? entityVerified && signatoriesVerified
+    : REQUIRED_DOC_TYPES.every(
+        (type) => docFor(customer, type)?.status === "Verified",
+      );
 
   function approveKYC() {
     if (!allVerified) return;
@@ -188,161 +402,225 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
         </div>
       </div>
 
-      <div
-        className="rounded-lg overflow-hidden"
-        style={{ border: "1px solid #1a2030" }}
-      >
+      {/*  INDIVIDUAL */}
+      {!isOrganisation && (
         <div
-          className="px-4 py-3"
-          style={{
-            background: "#0a0f1a",
-            borderBottom: "1px solid #1a2030",
-          }}
+          className="rounded-lg overflow-hidden"
+          style={{ border: "1px solid #1a2030" }}
         >
           <div
-            className="text-[9px] font-mono uppercase tracking-wider"
-            style={{ color: "#3a5060" }}
+            className="px-4 py-3"
+            style={{
+              background: "#0a0f1a",
+              borderBottom: "1px solid #1a2030",
+            }}
           >
-            KYC Document Verification
+            <div
+              className="text-[9px] font-mono uppercase tracking-wider"
+              style={{ color: "#3a5060" }}
+            >
+              KYC Document Verification
+            </div>
+            <div
+              className="text-[9px] font-mono mt-1"
+              style={{ color: "#3a5060" }}
+            >
+              Documents were uploaded during Customer Creation. Review them
+              here.
+            </div>
           </div>
+
+          <div className="p-4 grid grid-cols-3 gap-3">
+            {REQUIRED_DOC_TYPES.map((docType) => {
+              const doc = docFor(customer, docType);
+              return (
+                <DocumentCard
+                  key={docType}
+                  docType={docType}
+                  doc={doc}
+                  viewed={doc ? viewedDocs.has(doc.id) : false}
+                  onView={viewDocument}
+                  onVerify={(t) => reviewCustomerDocument(t, "Verified")}
+                  onReject={(t) => reviewCustomerDocument(t, "Rejected")}
+                />
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ORGANISATION */}
+      {isOrganisation && (
+        <>
           <div
-            className="text-[9px] font-mono mt-1"
-            style={{ color: "#3a5060" }}
+            className="rounded-lg overflow-hidden"
+            style={{ border: "1px solid #1a2030" }}
           >
-            Documents were uploaded during Customer Creation. Review them here.
-          </div>
-        </div>
-
-        <div className="p-4 grid grid-cols-3 gap-3">
-          {REQUIRED_DOC_TYPES.map((docType) => {
-            const doc = docFor(customer, docType);
-            const status = doc?.status ?? "Missing";
-            const color = DOC_COLOR[status];
-            const hasBeenViewed = doc ? viewedDocs.has(doc.id) : false;
-
-            return (
+            <div
+              className="px-4 py-3"
+              style={{
+                background: "#0a0f1a",
+                borderBottom: "1px solid #1a2030",
+              }}
+            >
               <div
-                key={docType}
-                className="p-3 rounded"
-                style={{
-                  background: "#0a0f1a",
-                  border: `1px solid ${color}30`,
-                }}
+                className="text-[9px] font-mono uppercase tracking-wider"
+                style={{ color: "#3a5060" }}
               >
-                <div className="flex items-start justify-between mb-2">
-                  <span
-                    className="text-[10px] font-medium"
-                    style={{ color: "#c8d8e8" }}
-                  >
-                    {docType}
-                  </span>
-
-                  <span
-                    className="text-[8px] font-mono px-1 py-0.5 rounded"
-                    style={{
-                      color,
-                      background: color + "18",
-                      border: `1px solid ${color}44`,
-                    }}
-                  >
-                    {status}
-                  </span>
-                </div>
-
-                {!doc && (
-                  <div
-                    className="text-[9px] font-mono"
-                    style={{ color: "#6a8298" }}
-                  >
-                    Not uploaded
-                  </div>
-                )}
-
-                {doc && status === "Verified" && (
-                  <div>
-                    <div
-                      className="text-[9px] font-mono"
-                      style={{ color: "#3a5060" }}
-                    >
-                      Verified: {doc.verifiedDate}
-                    </div>
-                    <div
-                      className="text-[9px] font-mono"
-                      style={{ color: "#3a5060" }}
-                    >
-                      By: {doc.verifiedBy}
-                    </div>
-
-                    <button
-                      onClick={() => viewDocument(doc)}
-                      className="w-full py-1 text-[9px] font-mono rounded mt-2"
-                      style={{
-                        background: "#5ba3ff22",
-                        color: "#5ba3ff",
-                        border: "1px solid #5ba3ff44",
-                      }}
-                    >
-                      View Document
-                    </button>
-                  </div>
-                )}
-
-                {doc && (status === "Pending" || status === "Rejected") && (
-                  <div className="mt-1 space-y-1">
-                    <button
-                      onClick={() => viewDocument(doc)}
-                      className="w-full py-1 text-[9px] font-mono rounded"
-                      style={{
-                        background: "#5ba3ff22",
-                        color: "#5ba3ff",
-                        border: "1px solid #5ba3ff44",
-                      }}
-                    >
-                      {hasBeenViewed ? "Document Viewed ✓" : "View Document"}
-                    </button>
-
-                    <div className="flex gap-1">
-                      <button
-                        onClick={() => reviewDocument(docType, "Verified")}
-                        disabled={!hasBeenViewed}
-                        title={!hasBeenViewed ? "Open the document first" : ""}
-                        className="flex-1 py-1 text-[9px] font-mono rounded"
-                        style={{
-                          background: hasBeenViewed ? "#22c55e22" : "#1a2030",
-                          color: hasBeenViewed ? "#22c55e" : "#3a5060",
-                          border: `1px solid ${
-                            hasBeenViewed ? "#22c55e44" : "#1a2030"
-                          }`,
-                          cursor: hasBeenViewed ? "pointer" : "not-allowed",
-                        }}
-                      >
-                        Verify
-                      </button>
-
-                      <button
-                        onClick={() => reviewDocument(docType, "Rejected")}
-                        disabled={!hasBeenViewed}
-                        title={!hasBeenViewed ? "Open the document first" : ""}
-                        className="flex-1 py-1 text-[9px] font-mono rounded"
-                        style={{
-                          background: hasBeenViewed ? "#f0455f22" : "#1a2030",
-                          color: hasBeenViewed ? "#f0455f" : "#3a5060",
-                          border: `1px solid ${
-                            hasBeenViewed ? "#f0455f44" : "#1a2030"
-                          }`,
-                          cursor: hasBeenViewed ? "pointer" : "not-allowed",
-                        }}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                )}
+                Entity Document Verification
               </div>
-            );
-          })}
-        </div>
-      </div>
+              <div
+                className="text-[9px] font-mono mt-1"
+                style={{ color: "#3a5060" }}
+              >
+                Registration and statutory documents for the organisation.
+              </div>
+            </div>
+
+            <div className="p-4 grid grid-cols-3 gap-3">
+              {REQUIRED_ENTITY_DOC_TYPES.map((docType) => {
+                const doc = entityDocFor(customer, docType);
+                return (
+                  <DocumentCard
+                    key={docType}
+                    docType={docType}
+                    doc={doc}
+                    viewed={doc ? viewedDocs.has(doc.id) : false}
+                    onView={viewDocument}
+                    onVerify={(t) => reviewEntityDocument(t, "Verified")}
+                    onReject={(t) => reviewEntityDocument(t, "Rejected")}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            className="rounded-lg overflow-hidden"
+            style={{ border: "1px solid #1a2030" }}
+          >
+            <div
+              className="px-4 py-3"
+              style={{
+                background: "#0a0f1a",
+                borderBottom: "1px solid #1a2030",
+              }}
+            >
+              <div
+                className="text-[9px] font-mono uppercase tracking-wider"
+                style={{ color: "#3a5060" }}
+              >
+                Authorized Signatories &amp; Beneficial Owners
+              </div>
+              <div
+                className="text-[9px] font-mono mt-1"
+                style={{ color: "#3a5060" }}
+              >
+                Each signatory requires their own document verification.
+              </div>
+            </div>
+
+            <div className="p-4 space-y-3">
+              {signatories.length === 0 && (
+                <div
+                  className="text-[9px] font-mono text-center py-4"
+                  style={{ color: "#3a5060" }}
+                >
+                  No signatories added yet.
+                </div>
+              )}
+
+              {signatories.map((signatory) => {
+                const expanded = expandedSignatories.has(signatory.id);
+                const sigVerified = REQUIRED_DOC_TYPES.every(
+                  (t) => signatoryDocFor(signatory, t)?.status === "Verified",
+                );
+
+                return (
+                  <div
+                    key={signatory.id}
+                    className="rounded-lg overflow-hidden"
+                    style={{ border: "1px solid #1a2030" }}
+                  >
+                    <button
+                      onClick={() => toggleSignatory(signatory.id)}
+                      className="w-full px-3 py-2.5 flex items-center justify-between"
+                      style={{ background: "#0a0f1a" }}
+                    >
+                      <div className="text-left">
+                        <div
+                          className="text-[10px] font-medium"
+                          style={{ color: "#c8d8e8" }}
+                        >
+                          {signatory.name}
+                        </div>
+                        <div
+                          className="text-[9px] font-mono mt-0.5"
+                          style={{ color: "#3a5060" }}
+                        >
+                          {signatory.designation}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="text-[8px] font-mono px-1.5 py-0.5 rounded"
+                          style={{
+                            color: sigVerified ? "#22c55e" : "#f0a63a",
+                            background: sigVerified ? "#22c55e18" : "#f0a63a18",
+                            border: `1px solid ${
+                              sigVerified ? "#22c55e44" : "#f0a63a44"
+                            }`,
+                          }}
+                        >
+                          {sigVerified ? "Verified" : "Pending"}
+                        </span>
+                        <span
+                          className="text-[10px] font-mono"
+                          style={{ color: "#3a5060" }}
+                        >
+                          {expanded ? "▲" : "▼"}
+                        </span>
+                      </div>
+                    </button>
+
+                    {expanded && (
+                      <div className="p-3 grid grid-cols-3 gap-3">
+                        {REQUIRED_DOC_TYPES.map((docType) => {
+                          const doc = signatoryDocFor(signatory, docType);
+                          return (
+                            <DocumentCard
+                              key={docType}
+                              docType={docType}
+                              doc={doc}
+                              viewed={doc ? viewedDocs.has(doc.id) : false}
+                              onView={viewDocument}
+                              onVerify={(t) =>
+                                reviewSignatoryDocument(
+                                  signatory.id,
+                                  t,
+                                  "Verified",
+                                )
+                              }
+                              onReject={(t) =>
+                                reviewSignatoryDocument(
+                                  signatory.id,
+                                  t,
+                                  "Rejected",
+                                )
+                              }
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Reviewer notes */}
       <div

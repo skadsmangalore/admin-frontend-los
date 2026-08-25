@@ -1,7 +1,7 @@
-import type { Branch } from '../../types'
+import type { Branch } from "../../types";
 
 interface BranchPrintReportProps {
-  branches: Branch[]
+  branches: Branch[];
 }
 
 export default function BranchPrintReport({
@@ -9,28 +9,19 @@ export default function BranchPrintReport({
 }: BranchPrintReportProps) {
   return (
     <div className="bg-white p-10 text-black">
-      {/* TITLE */}
       <h1 className="mb-10 text-center text-3xl font-bold">
         ALL BRANCHES - REPORT
       </h1>
-
-      {/* TOTAL */}
       <div className="mb-6 text-lg font-bold">
         Total Branches: {branches.length}
       </div>
 
-      {/* BRANCHES */}
       {branches.map((branch, index) => (
-        <div
-          key={branch.id}
-          className="mb-10 break-inside-avoid"
-        >
-          {/* BRANCH TITLE */}
+        <div key={branch.id} className="mb-10 break-inside-avoid">
           <h2 className="mb-4 text-xl font-normal">
             Branch {index + 1}: {branch.bankName}
           </h2>
 
-          {/* DETAILS TABLE */}
           <table className="w-full border-collapse">
             <tbody>
               <tr>
@@ -167,5 +158,5 @@ export default function BranchPrintReport({
         </div>
       ))}
     </div>
-  )
+  );
 }
