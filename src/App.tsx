@@ -57,6 +57,7 @@ interface ScreenContentProps {
   onConsumePendingCustomerViewId: () => void
   onNavigateToCustomerCreation: () => void
   onViewCustomer: (id: string) => void
+  customerReturnScreen: Screen | 'dashboard'
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,6 +74,7 @@ function ScreenContent({
   onConsumePendingCustomerViewId,
   onNavigateToCustomerCreation,
   onViewCustomer,
+  customerReturnScreen,
 }: ScreenContentProps) {
   switch (screen) {
     // ─────────────────────────────────────────────
@@ -115,6 +117,8 @@ function ScreenContent({
           onConsumeInitialCustomerId={onConsumePendingCustomerViewId}
           onNavigateToCreation={onNavigateToCustomerCreation}
           onCreateApplicationFor={onStartNewApplication}
+          returnScreen={customerReturnScreen}
+          onNavigate={onNavigate}
         />
       )
 
@@ -278,6 +282,12 @@ export default function App() {
 
   const [pendingCustomerViewId, setPendingCustomerViewId] =
     useState<string | null>(null)
+
+  // Screen the user was on right before opening a customer's profile, so
+  // Customer Details' Back button can return them there (e.g. Onboarding
+  // Requests) instead of only ever landing on Customer Details' own list.
+  const [customerReturnScreen, setCustomerReturnScreen] =
+    useState<Screen | 'dashboard'>('dashboard')
 
   // Mobile/tablet sidebar drawer
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -457,6 +467,7 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   function handleViewCustomer(id: string) {
+    setCustomerReturnScreen(screen)
     setPendingCustomerViewId(id)
     setScreen('customer-details')
   }
@@ -641,6 +652,7 @@ export default function App() {
                 setScreen('customer-creation')
               }
               onViewCustomer={handleViewCustomer}
+              customerReturnScreen={customerReturnScreen}
             />
           </main>
         </div>

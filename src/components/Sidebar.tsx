@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { LayoutDashboard,
-  BarChart3, Users, FileText, Settings, Shield,
+   Users, FileText, Shield,
   CreditCard, Briefcase, FileSignature, Landmark,Banknote,
   FolderOpen, UserCheck, Activity, Calculator,
   CheckCircle, FileKey, History, FileOutput, ShieldCheck,

@@ -1,13 +1,13 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Search, Inbox, AlertTriangle } from 'lucide-react'
 import { CUSTOMERS } from '../../data'
-import type { KYCStatus } from '../../types'
-import { KYC_STATUS_COLOR, SOURCE_COLOR, ONBOARDING_PENDING_STATUSES } from './customerConstants'
-import { Badge, Pagination, DataToolbar } from './customerUI'
+import type { KYCStatus, CustomerActiveStatus, Customer } from '../../types'
+import { KYC_STATUS_COLOR, SOURCE_COLOR, ACTIVE_STATUS_COLOR, ONBOARDING_PENDING_STATUSES, applyDormancyAutoInactivation } from './customerConstants'
+import { Badge, Pagination, DataToolbar, StatusToggleBadge, StatusChangeModal } from './customerUI'
 import { customersToCSV, downloadCSV, parseCustomersCSV } from './customerIO'
 import { advanceOnboardingStatus, importCustomersFile, ApiUnavailableError } from './api/customerApi'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
-import { customersSet, customersAdded, customerUpdated } from '../../store/customersSlice'
+import { customersSet, customersAdded, customerUpdated, customerActivityAdded } from '../../store/customersSlice'
 
 const PAGE_SIZE = 10
 
@@ -26,10 +26,31 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
   const [page, setPage] = useState(1)
   const [refreshing, setRefreshing] = useState(false)
   const [actionError, setActionError] = useState('')
+  // Row whose Active/Inactive status badge was clicked, if any.
+  const [statusModalCustomerId, setStatusModalCustomerId] = useState<string | null>(null)
+
+  // Sweep once on mount too, so a customer who crosses the 12-month
+  // dormancy threshold while the app is open (not just at first load)
+  // still gets caught the next time this screen is visited.
+  useEffect(() => {
+    const { items: swept, changedIds } = applyDormancyAutoInactivation(CUSTOMERS)
+    if (changedIds.length > 0) {
+      swept.forEach((c, i) => { CUSTOMERS[i] = c })
+      dispatch(customersSet([...swept]))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   function handleRefresh() {
     setRefreshing(true)
-    dispatch(customersSet([...CUSTOMERS]))
+    // Re-sweep for newly-dormant (12+ months inactive) customers on every
+    // refresh too, not just at app startup, and keep data.ts's CUSTOMERS in
+    // sync since KYC.tsx and other modules read that array directly.
+    const { items: swept, changedIds } = applyDormancyAutoInactivation(CUSTOMERS)
+    if (changedIds.length > 0) {
+      swept.forEach((c, i) => { CUSTOMERS[i] = c })
+    }
+    dispatch(customersSet([...swept]))
     setPage(1)
     window.setTimeout(() => setRefreshing(false), 400)
   }
@@ -117,6 +138,31 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
     }
   }
 
+  /**
+   * Changes a customer's Active/Inactive status directly from the list
+   * (used by the clickable Status badge). Mirrors the update pattern used
+   * elsewhere in Customer Management: optimistic Redux update + keep the
+   * shared data.ts CUSTOMERS array in sync for modules that read it directly.
+   */
+  function changeCustomerStatus(id: string, newStatus: CustomerActiveStatus, reason: string) {
+    const patch = {
+      status: newStatus,
+      statusReason: reason,
+      statusChangedDate: new Date().toISOString().slice(0, 10),
+      statusChangedBy: 'CURRENT_USER',
+    }
+    dispatch(customerUpdated({ id, patch }))
+    const entry = {
+      id: `AC-${id}-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+      description: `Customer status changed to ${newStatus}${reason ? ` — ${reason}` : ''}`,
+      actor: 'CURRENT_USER',
+    }
+    dispatch(customerActivityAdded({ id, entry }))
+    const idx = CUSTOMERS.findIndex((c) => c.id === id)
+    if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], ...patch, activity: [...CUSTOMERS[idx].activity, entry] }
+  }
+
   const sources = ['All', 'Consumer App', 'Web Portal', 'Branch', 'Agent/DSA', 'Employee']
 
   return (
@@ -168,14 +214,14 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
           <table className="w-full text-[11px]">
             <thead className="sticky top-0" style={{ background: '#0a0f1a' }}>
               <tr style={{ borderBottom: '1px solid #1a2030' }}>
-                {['Customer ID', 'Name', 'Source', 'Mobile', 'Email', 'Registered', 'KYC Status', ''].map((h) => (
+                {['Customer ID', 'Name', 'Source', 'Mobile', 'Email', 'Registered', 'KYC Status', 'Status', ''].map((h) => (
                   <th key={h} className="text-left px-4 py-2 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap" style={{ color: '#3a5060' }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {pageItems.map((c) => (
-                <tr key={c.id} style={{ borderBottom: '1px solid #0e1520' }}>
+                <tr key={c.id} className="transition-colors duration-150 hover:bg-[#0f141f]" style={{ borderBottom: '1px solid #0e1520' }}>
                   <td className="px-4 py-2.5 font-mono" style={{ color: '#5ba3ff' }}>{c.id}</td>
                   <td className="px-4 py-2.5 font-medium" style={{ color: '#c8d8e8' }}>{c.name}</td>
                   <td className="px-4 py-2.5"><Badge label={c.source} color={SOURCE_COLOR[c.source]} /></td>
@@ -184,17 +230,26 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
                   <td className="px-4 py-2.5 font-mono text-[10px]" style={{ color: '#3a5060' }}>{c.createdAt}</td>
                   <td className="px-4 py-2.5"><Badge label={c.kycStatus} color={KYC_STATUS_COLOR[c.kycStatus]} /></td>
                   <td className="px-4 py-2.5">
+                    <StatusToggleBadge
+                      label={c.status}
+                      color={ACTIVE_STATUS_COLOR[c.status]}
+                      title="Click to change Active / Inactive status"
+                      onClick={() => setStatusModalCustomerId(c.id)}
+                    />
+                  </td>
+                  <td className="px-4 py-2.5">
                     <div className="flex gap-1.5">
                       <button
                         onClick={() => onViewCustomer?.(c.id)}
-                        className="px-2 py-1 text-[9px] font-mono rounded"
+                        className="px-2 py-1 text-[9px] font-mono rounded transition-all duration-150 hover:opacity-80"
                         style={{ background: '#1a2030', color: '#c8d8e8' }}
+                        title="View this customer's full profile"
                       >
-                        View
+                        View Profile
                       </button>
                       <button
                         onClick={() => advanceStatus(c.id)}
-                        className="px-2 py-1 text-[9px] font-mono rounded"
+                        className="px-2 py-1 text-[9px] font-mono rounded transition-all duration-150 hover:opacity-80"
                         style={{ background: '#22c55e18', color: '#22c55e', border: '1px solid #22c55e44' }}
                       >
                         {c.kycStatus === 'Pending' ? 'Mark In Review' : 'Verify'}
@@ -211,6 +266,21 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
       {pending.length > PAGE_SIZE && (
         <Pagination page={pageSafe} pageSize={PAGE_SIZE} total={pending.length} onPageChange={setPage} />
       )}
+
+      {statusModalCustomerId && (() => {
+        const target = customers.find((c: Customer) => c.id === statusModalCustomerId)
+        if (!target) return null
+        return (
+          <StatusChangeModal
+            customer={target}
+            onClose={() => setStatusModalCustomerId(null)}
+            onConfirm={(newStatus, reason) => {
+              changeCustomerStatus(target.id, newStatus, reason)
+              setStatusModalCustomerId(null)
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }

@@ -1,13 +1,13 @@
 import { useState, useMemo } from 'react'
 import { Search, ArrowLeft, Plus, LayoutDashboard, List as ListIcon } from 'lucide-react'
 import { CUSTOMERS, LOAN_APPLICATIONS } from '../../data'
-import type { Customer, CustomerSource, CustomerActiveStatus, EmploymentType, Gender } from '../../types'
+import type { Customer, CustomerSource, EmploymentType, Gender, Screen } from '../../types'
 import {
   KYC_STATUS_COLOR, DOCUMENT_STATUS_COLOR, ACTIVE_STATUS_COLOR, SOURCE_COLOR,
   STATES, EMPLOYMENT_TYPES, GENDERS,
   formatCurrency, netAvailableIncome, validateMobile, validateEmail, validatePincode,
 } from './customerConstants'
-import { Badge, Pagination, DataToolbar } from './customerUI'
+import { Badge, Pagination, DataToolbar, StatusToggleBadge, StatusChangeModal } from './customerUI'
 import { customersToCSV, downloadCSV, downloadBlob, parseCustomersCSV } from './customerIO'
 import {
   fetchCustomers, importCustomersFile, exportCustomers,
@@ -18,7 +18,7 @@ import { useAppSelector, useAppDispatch } from '../../store/hooks'
 import { customersSet, customersAdded, customerUpdated, customerActivityAdded } from '../../store/customersSlice'
 
 const PAGE_SIZE = 10
-const PROFILE_TABS = ['Overview', 'Applications', 'KYC', 'Documents', 'Employment', 'Financial', 'Activity'] as const
+const PROFILE_TABS = ['Overview', 'Applications', 'KYC', 'Documents', 'Employment', 'Financial', 'Account', 'Activity'] as const
 type ProfileTab = typeof PROFILE_TABS[number]
 
 interface CustomerDetailsProps {
@@ -26,10 +26,17 @@ interface CustomerDetailsProps {
   onConsumeInitialCustomerId?: () => void
   onNavigateToCreation?: () => void
   onCreateApplicationFor?: (customer: { id: string; name: string; pan: string; mobile: string; email: string }) => void
+  /** Screen the user was on immediately before navigating here (e.g. via
+   * "View Profile" from Onboarding Requests). Used so the profile's Back
+   * button can return to that screen instead of just this module's own list. */
+  returnScreen?: Screen | 'dashboard'
+  /** Same navigation function the Sidebar uses (App.tsx's setScreen). */
+  onNavigate?: (screen: Screen | 'dashboard') => void
 }
 
 export default function CustomerDetails({
   initialCustomerId, onConsumeInitialCustomerId, onNavigateToCreation, onCreateApplicationFor,
+  returnScreen, onNavigate,
 }: CustomerDetailsProps) {
   const dispatch = useAppDispatch()
   // Reactive list from the Redux store (single source of truth shared with
@@ -39,6 +46,14 @@ export default function CustomerDetails({
   const [view, setView] = useState<'dashboard' | 'list'>('list')
   const [selectedId, setSelectedId] = useState<string | null>(initialCustomerId ?? null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('Overview')
+  // Status-change modal opened from a row in the list table (as opposed to
+  // the one opened from inside a customer's own profile).
+  const [statusModalCustomerId, setStatusModalCustomerId] = useState<string | null>(null)
+
+  // Whether this mount was opened directly at a customer's profile from
+  // another screen (e.g. Onboarding Requests' "View Profile"), fixed for
+  // the lifetime of this mount so the Back button knows where "back" means.
+  const [openedExternally] = useState<boolean>(!!initialCustomerId)
 
   // consume the "open this customer directly" signal from other sub-modules once
   useState(() => { if (initialCustomerId) onConsumeInitialCustomerId?.() })
@@ -236,7 +251,15 @@ export default function CustomerDetails({
         applications={apps}
         activeTab={profileTab}
         onTabChange={setProfileTab}
-        onBack={() => setSelectedId(null)}
+        onBack={() => {
+          setSelectedId(null)
+          // If we landed straight on this profile from another screen
+          // (Onboarding Requests, Customer Creation, ...), Back should
+          // return there instead of stopping at this module's own list.
+          if (openedExternally && returnScreen && returnScreen !== 'customer-details') {
+            onNavigate?.(returnScreen)
+          }
+        }}
         onUpdate={(patch) => updateCustomer(selected.id, patch)}
         onActivity={(desc) => addActivity(selected.id, desc)}
         onCreateApplication={() => onCreateApplicationFor?.({ id: selected.id, name: selected.name, pan: selected.pan, mobile: selected.mobile, email: selected.email })}
@@ -300,7 +323,7 @@ export default function CustomerDetails({
             </div>
             {[
               { value: typeFilter, set: setTypeFilter, options: ['All', 'Individual', 'Organisation'], label: 'Type' },
-              { value: sourceFilter, set: setSourceFilter, options: ['All', 'Consumer App', 'Web Portal', 'Branch', 'Agent/DSA', 'Employee'], label: 'Source' },
+              { value: sourceFilter, set: setSourceFilter, options: ['All', 'Branch', 'Consumer App'], label: 'Source' },
               { value: kycFilter, set: setKycFilter, options: ['All', 'Pending', 'In Review', 'Verified', 'Rejected', 'Expired'], label: 'KYC' },
               { value: statusFilter, set: setStatusFilter, options: ['All', 'Active', 'Inactive'], label: 'Status' },
             ].map((f) => (
@@ -349,17 +372,35 @@ export default function CustomerDetails({
                   {pageItems.map((c) => {
                     const appCount = LOAN_APPLICATIONS.filter((a) => a.customerId === c.id).length
                     return (
-                      <tr key={c.id} className="cursor-pointer" style={{ borderBottom: '1px solid #0e1520' }} onClick={() => openProfile(c.id)}>
+                      <tr
+                        key={c.id}
+                        className="cursor-pointer transition-colors duration-150 hover:bg-[#0f141f]"
+                        style={{ borderBottom: '1px solid #0e1520' }}
+                        onClick={() => openProfile(c.id)}
+                      >
                         <td className="px-4 py-2.5 font-medium" style={{ color: '#c8d8e8' }}>{c.name}</td>
                         <td className="px-4 py-2.5 font-mono" style={{ color: '#5ba3ff' }}>{c.id}</td>
                         <td className="px-4 py-2.5" style={{ color: '#8c9bab' }}>{c.type}</td>
                         <td className="px-4 py-2.5"><Badge label={c.source} color={SOURCE_COLOR[c.source]} /></td>
                         <td className="px-4 py-2.5"><Badge label={c.kycStatus} color={KYC_STATUS_COLOR[c.kycStatus]} /></td>
-                        <td className="px-4 py-2.5"><Badge label={c.status} color={ACTIVE_STATUS_COLOR[c.status]} /></td>
+                        <td className="px-4 py-2.5">
+                          <StatusToggleBadge
+                            label={c.status}
+                            color={ACTIVE_STATUS_COLOR[c.status]}
+                            title="Click to change Active / Inactive status"
+                            onClick={(e) => { e.stopPropagation(); setStatusModalCustomerId(c.id) }}
+                          />
+                        </td>
                         <td className="px-4 py-2.5 font-mono text-center" style={{ color: '#8c9bab' }}>{appCount}</td>
                         <td className="px-4 py-2.5 font-mono text-[10px]" style={{ color: '#3a5060' }}>{c.updatedAt ?? c.createdAt}</td>
                         <td className="px-4 py-2.5">
-                          <button onClick={(e) => { e.stopPropagation(); openProfile(c.id) }} className="text-[9px] font-mono" style={{ color: '#5ba3ff' }}>View</button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); openProfile(c.id) }}
+                            className="text-[9px] font-mono transition-opacity duration-150 hover:opacity-70"
+                            style={{ color: '#5ba3ff' }}
+                          >
+                            View
+                          </button>
                         </td>
                       </tr>
                     )
@@ -374,6 +415,27 @@ export default function CustomerDetails({
           )}
         </>
       )}
+
+      {statusModalCustomerId && (() => {
+        const target = customers.find((c: Customer) => c.id === statusModalCustomerId)
+        if (!target) return null
+        return (
+          <StatusChangeModal
+            customer={target}
+            onClose={() => setStatusModalCustomerId(null)}
+            onConfirm={(newStatus, reason) => {
+              updateCustomer(target.id, {
+                status: newStatus,
+                statusReason: reason,
+                statusChangedDate: new Date().toISOString().slice(0, 10),
+                statusChangedBy: 'CURRENT_USER',
+              })
+              addActivity(target.id, `Customer status changed to ${newStatus}${reason ? ` — ${reason}` : ''}`)
+              setStatusModalCustomerId(null)
+            }}
+          />
+        )
+      })()}
     </div>
   )
 }
@@ -474,7 +536,11 @@ function CustomerProfile({ customer, applications, activeTab, onTabChange, onBac
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="px-6 py-4" style={{ borderBottom: '1px solid #1a2030' }}>
-        <button onClick={onBack} className="flex items-center gap-1.5 text-[10px] font-mono mb-3" style={{ color: '#698199' }}>
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 text-[10px] font-mono mb-3 cursor-pointer transition-colors duration-150 hover:text-[#c8d8e8]"
+          style={{ color: '#698199' }}
+        >
           <ArrowLeft size={12} /> Customers
         </button>
         <div className="flex items-center justify-between flex-wrap gap-3">
@@ -501,13 +567,28 @@ function CustomerProfile({ customer, applications, activeTab, onTabChange, onBac
             >
               Create Application
             </button>
-            <button
-              onClick={() => setShowStatusModal(true)}
-              className="px-3 py-1.5 text-[10px] font-mono rounded"
-              style={{ background: '#1a2030', color: '#c8d8e8' }}
-            >
-              Change Status
-            </button>
+            <div className="flex flex-col items-end gap-1">
+              <button
+                onClick={() => setShowStatusModal(true)}
+                title="Toggle Active / Inactive status"
+                className="flex items-center gap-2 px-3 py-1.5 text-[10px] font-mono rounded cursor-pointer transition-all duration-150 hover:opacity-80 hover:brightness-110"
+                style={{ background: '#1a2030', color: '#c8d8e8' }}
+              >
+                <span
+                  className="relative inline-block w-8 h-4 rounded-full shrink-0"
+                  style={{ background: customer.status === 'Active' ? '#22c55e' : '#3a5060' }}
+                >
+                  <span
+                    className="absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all"
+                    style={{ left: customer.status === 'Active' ? '18px' : '2px' }}
+                  />
+                </span>
+                {customer.status === 'Active' ? 'Active' : 'Inactive'}
+              </button>
+              <span className="text-[8px] font-mono text-right max-w-[220px]" style={{ color: '#3a5060' }}>
+                Placeholder: customers inactive for more than 12 months will automatically be marked Inactive.
+              </span>
+            </div>
           </div>
         </div>
 
@@ -537,6 +618,7 @@ function CustomerProfile({ customer, applications, activeTab, onTabChange, onBac
         {activeTab === 'Documents' && <DocumentsTab customer={customer} />}
         {activeTab === 'Employment' && <EmploymentTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Financial' && <FinancialTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
+        {activeTab === 'Account' && <AccountTab customer={customer} />}
         {activeTab === 'Activity' && <ActivityTab customer={customer} />}
       </div>
 
@@ -685,6 +767,9 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
         <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
           <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Customer Status</div>
           <Badge label={customer.status} color={ACTIVE_STATUS_COLOR[customer.status]} />
+          <p className="text-[8px] font-mono mt-2" style={{ color: '#3a5060' }}>
+            Placeholder: inactive for more than 12 months → status auto-changes to Inactive.
+          </p>
         </div>
         <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
           <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Source</div>
@@ -947,6 +1032,104 @@ function FinancialTab({ customer, onUpdate, onActivity }: { customer: Customer; 
   )
 }
 
+// ── Account Tab ──────────────────────────────────────────────────────────────
+// Categorized view of the fields collected by the onboarding wizard that
+// don't already have a home in the other tabs: bank account details,
+// nominee (Individual) / beneficial owners (Organisation), organisation
+// registration details, occupation & income (Individual), and the
+// signature/location verification captured during onboarding.
+function AccountTab({ customer }: { customer: Customer }) {
+  const isOrg = customer.type === 'Organisation'
+  const acc = customer.accountDetails
+  const loc = customer.locationVerification
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+        <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Bank Account Details</div>
+        <InfoRow label="Branch Name" value={acc?.branchName ?? '—'} />
+        <InfoRow label="Branch ID" value={acc?.branchId ?? '—'} mono />
+        <InfoRow label="IFSC Code" value={acc?.ifscCode ?? '—'} mono />
+        <InfoRow label="Account Type" value={acc?.accountType ?? '—'} />
+        <InfoRow label="Holding Type" value={acc?.holdingType ?? '—'} />
+      </div>
+
+      {!isOrg ? (
+        <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+          <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Occupation & Income</div>
+          <InfoRow label="Occupation Type" value={customer.occupationType ?? '—'} />
+          <InfoRow label="Source of Income" value={customer.sourceOfIncome ?? '—'} />
+          <InfoRow label="Annual Income" value={customer.annualIncome != null ? formatCurrency(customer.annualIncome) : '—'} mono />
+          <div className="mt-3 pt-3" style={{ borderTop: '1px solid #1a2030' }}>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Nominee</div>
+            <InfoRow label="Nominee Name" value={customer.nominee?.name || '—'} />
+            <InfoRow label="Relationship" value={customer.nominee?.relationship || '—'} />
+          </div>
+        </div>
+      ) : (
+        <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+          <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Organisation Details</div>
+          <InfoRow label="Operation Type" value={acc ? acc.holdingType : '—'} />
+          <InfoRow label="Constitution" value={customer.organisation?.constitution ?? '—'} />
+          <InfoRow label="MCA Registration No." value={customer.organisation?.mcaRegistrationNo ?? '—'} mono />
+          <InfoRow label="Industry Type" value={customer.organisation?.industryType ?? '—'} />
+          <InfoRow label="Annual Turnover" value={customer.organisation?.annualTurnover != null ? formatCurrency(customer.organisation.annualTurnover) : '—'} mono />
+          <InfoRow label="GSTIN" value={customer.organisation?.gstin ?? '—'} mono />
+          <div className="mt-3 pt-3" style={{ borderTop: '1px solid #1a2030' }}>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Beneficial Owner(s)</div>
+            {customer.organisation?.beneficialOwners?.length ? (
+              customer.organisation.beneficialOwners.map((b, i) => (
+                <div key={i} className="flex justify-between text-[10px] py-1">
+                  <span style={{ color: '#698199' }}>{b.name}{b.panOrId ? ` (${b.panOrId})` : ''}</span>
+                  <span className="font-mono" style={{ color: '#c8d8e8' }}>{b.sharePercentage != null ? `${b.sharePercentage}%` : '—'}</span>
+                </div>
+              ))
+            ) : <p className="text-[10px] font-mono" style={{ color: '#3a5060' }}>None on record</p>}
+          </div>
+        </div>
+      )}
+
+      {(customer.currentAddress || customer.permanentAddress) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Current Address</div>
+            {customer.currentAddress ? (
+              <p className="text-[11px] font-mono leading-relaxed" style={{ color: '#c8d8e8' }}>
+                {customer.currentAddress.line1}{customer.currentAddress.line2 ? `, ${customer.currentAddress.line2}` : ''}<br />
+                {customer.currentAddress.city}{customer.currentAddress.district ? `, ${customer.currentAddress.district}` : ''}<br />
+                {customer.currentAddress.state}, {customer.currentAddress.country} — {customer.currentAddress.pincode}
+              </p>
+            ) : <p className="text-[10px] font-mono" style={{ color: '#3a5060' }}>Not on record</p>}
+          </div>
+          <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Permanent Address</div>
+            {customer.permanentAddress ? (
+              <p className="text-[11px] font-mono leading-relaxed" style={{ color: '#c8d8e8' }}>
+                {customer.permanentAddress.line1}{customer.permanentAddress.line2 ? `, ${customer.permanentAddress.line2}` : ''}<br />
+                {customer.permanentAddress.city}{customer.permanentAddress.district ? `, ${customer.permanentAddress.district}` : ''}<br />
+                {customer.permanentAddress.state}, {customer.permanentAddress.country} — {customer.permanentAddress.pincode}
+              </p>
+            ) : <p className="text-[10px] font-mono" style={{ color: '#3a5060' }}>Not on record</p>}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+          <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Signature / eSign</div>
+          <InfoRow label="Status" value={customer.eSignStatus ?? '—'} />
+        </div>
+        <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+          <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Location Verification (Liveness)</div>
+          <InfoRow label="Verified Live" value={loc?.verified ? 'Yes' : 'No'} />
+          {loc?.checkedAt && <InfoRow label="Checked At" value={new Date(loc.checkedAt).toLocaleString()} />}
+          {loc?.note && <p className="text-[9px] font-mono mt-1" style={{ color: '#698199' }}>{loc.note}</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Activity Tab ─────────────────────────────────────────────────────────────
 function ActivityTab({ customer }: { customer: Customer }) {
   const sorted = [...customer.activity].sort((a, b) => b.date.localeCompare(a.date))
@@ -973,72 +1156,5 @@ function ActivityTab({ customer }: { customer: Customer }) {
   )
 }
 
-// ── Status Change Modal ──────────────────────────────────────────────────────
-function StatusChangeModal({ customer, onClose, onConfirm }: { customer: Customer; onClose: () => void; onConfirm: (status: CustomerActiveStatus, reason: string) => void }) {
-  const [newStatus, setNewStatus] = useState<CustomerActiveStatus>(customer.status === 'Active' ? 'Inactive' : 'Active')
-  const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
-
-  function confirm() {
-    if (newStatus === 'Inactive' && !reason.trim()) {
-      setError('Reason is required when deactivating a customer')
-      return
-    }
-    onConfirm(newStatus, reason.trim())
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(8, 9, 13, 0.6)' }} onClick={onClose}>
-      <div className="w-full max-w-sm rounded-lg p-5" style={{ background: '#0d1017', border: '1px solid #1a2333' }} onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-sm font-semibold mb-4" style={{ color: '#c8d8e8' }}>Change Customer Status</h3>
-
-        <div className="mb-3">
-          <span className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>Current Status</span>
-          <div className="mt-1"><Badge label={customer.status} color={ACTIVE_STATUS_COLOR[customer.status]} /></div>
-        </div>
-
-        <div className="mb-3">
-          <span className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>New Status</span>
-          <div className="flex gap-2 mt-1.5">
-            {(['Active', 'Inactive'] as CustomerActiveStatus[]).map((s) => (
-              <button
-                key={s}
-                onClick={() => setNewStatus(s)}
-                className="flex-1 py-1.5 text-[11px] font-mono rounded"
-                style={{ background: newStatus === s ? ACTIVE_STATUS_COLOR[s] + '22' : '#121620', color: newStatus === s ? ACTIVE_STATUS_COLOR[s] : '#8c9bab', border: `1px solid ${newStatus === s ? ACTIVE_STATUS_COLOR[s] + '44' : '#1a2030'}` }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mb-4">
-          <label className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>
-            Reason{newStatus === 'Inactive' && <span style={{ color: '#f0455f' }}> *</span>}
-          </label>
-          <textarea
-            className="w-full px-2.5 py-2 rounded text-[11px] font-mono outline-none mt-1"
-            style={{ background: '#121620', color: '#c8d8e8', border: '1px solid #1a2030' }}
-            rows={2}
-            placeholder="e.g. Customer requested deactivation"
-            value={reason}
-            onChange={(e) => { setReason(e.target.value); setError('') }}
-          />
-          {error && <div className="text-[9px] font-mono mt-1" style={{ color: '#f0455f' }}>{error}</div>}
-        </div>
-
-        <div className="flex gap-2">
-          <button onClick={onClose} className="flex-1 py-2 text-[10px] font-mono rounded" style={{ background: '#1a2030', color: '#c8d8e8' }}>Cancel</button>
-          <button
-            onClick={confirm}
-            className="flex-1 py-2 text-[10px] font-mono rounded font-bold"
-            style={{ background: newStatus === 'Inactive' ? '#f0455f' : '#22c55e', color: newStatus === 'Inactive' ? '#fff' : '#000' }}
-          >
-            {newStatus === 'Inactive' ? 'Deactivate' : 'Activate'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+// StatusChangeModal now lives in ./customerUI (shared with the list view
+// above and with Onboarding Requests) — see the import at the top of this file.

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Screen } from '../types'
-import { ChevronDown, LogOut, Settings, Lock, Menu } from 'lucide-react'
+import { ChevronDown, LogOut, Settings, Menu } from 'lucide-react'
 
 const TITLES: Record<Screen, { title: string; sub: string }> = {
   dashboard: { title: 'Dashboard', sub: 'Portfolio overview and key metrics' },
@@ -121,15 +121,6 @@ export default function EnhancedHeader({
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4">
-        {/* Search bar */}
-        {/* <div
-          className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded text-[10px] font-mono"
-          style={{ background: '#0e1520', border: '1px solid #1a2030', color: '#3a5060' }}
-        >
-          <span>⌕</span>
-          <span>Search... ⌘K</span>
-        </div> */}
-
         {/* Status indicator */}
         <div className="hidden sm:flex items-center gap-2">
           <div
