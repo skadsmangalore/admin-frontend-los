@@ -51,7 +51,7 @@ export const CUSTOMERS: Customer[] = [
     documents: [
       { id: 'D007', type: 'PAN', reference: 'CCCCT9012M', status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
       { id: 'D008', type: 'GST Certificate', status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
-      { id: 'D009', type: 'Director KYC', status: 'Pending', uploadedDate: '2026-07-21' },
+      { id: 'D009', type: 'Director KYC', status: 'Pending', uploadedDate: '2026-07-21',verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
     ],
     activity: [
       { id: 'AC005', date: '2026-07-23', description: 'GST and incorporation documents verified', actor: 'pradeep.nair' },
@@ -102,7 +102,9 @@ export const CUSTOMERS: Customer[] = [
     employment: { type: 'Salaried', employerOrBusinessName: 'Wipro Technologies', designationOrBusinessType: 'Associate', startDate: '2022-02-01' },
     financial: { monthlyNetIncome: 38000, otherMonthlyIncome: 0, existingMonthlyObligations: 4000 },
     kycStatus: 'Pending', kycDetails: { remarks: 'Registered — no documents uploaded yet.' },
-    documents: [],
+    documents: [
+      { id: 'D010', type: 'PAN', reference: 'DDDPA3456N', status: 'Pending', uploadedDate: '2026-08-08' },
+    ],
     activity: [
       { id: 'AC010', date: '2026-08-10', description: 'Customer registered via Web Portal — awaiting KYC', actor: 'Web Portal sync' },
     ],
@@ -145,6 +147,165 @@ export const CUSTOMERS: Customer[] = [
       { id: 'AC014', date: '2026-06-25', description: 'Customer registered at branch', actor: 'meena.iyer' },
     ],
   },
+  {
+  id: "C009",
+  type: "Organisation",
+  status: "Active",
+  source: "Branch",
+
+  name: "ABC Technologies Private Limited",
+  dob: "",
+  pan: "AABCA1234F",
+  aadhaar: "",
+
+  mobile: "9876543210",
+  email: "admin@abctech.com",
+
+  address: {
+    type: "Office",
+    line1: "123 MG Road",
+    line2: "Business Park",
+    city: "Bengaluru",
+    district: "Bengaluru Urban",
+    state: "Karnataka",
+    country: "India",
+    pincode: "560001",
+  },
+
+  employment: {
+    type: "Business",
+    employerOrBusinessName: "ABC Technologies Private Limited",
+    designationOrBusinessType: "Information Technology",
+  },
+
+  financial: {
+    monthlyNetIncome: 500000,
+    otherMonthlyIncome: 50000,
+    existingMonthlyObligations: 100000,
+  },
+
+  kycStatus: "In Review",
+
+  kycDetails: {
+    verificationSource: "Branch",
+    remarks: "Organisation KYC under review",
+  },
+
+    documents: [
+      { id: 'D007', type: 'PAN', reference: 'CCCCT9012M', status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+      { id: 'D008', type: 'GST Certificate', status: 'Pending', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+    ],
+
+  entityDocuments: [
+    {
+      id: "ENT-DOC-001",
+      type: "Certificate of Incorporation",
+      reference: "https://example.com/incorporation.pdf",
+      status: "Pending",
+      uploadedDate: "2026-08-24",
+    },
+    {
+      id: "ENT-DOC-002",
+      type: "Company PAN",
+      reference: "https://example.com/company-pan.pdf",
+      status: "Verified",
+      uploadedDate: "2026-08-24",
+      verifiedDate: "2026-08-25",
+      verifiedBy: "Admin User",
+    },
+    {
+      id: "ENT-DOC-003",
+      type: "MOA / AOA",
+      reference: "https://example.com/moa-aoa.pdf",
+      status: "Pending",
+      uploadedDate: "2026-08-24",
+    },
+  ],
+
+  signatories: [
+    {
+      id: "SIG-001",
+      name: "Rajesh Kumar",
+      designation: "Managing Director",
+      pan: "ABCDE1234F",
+      aadhaar: "XXXX-XXXX-1234",
+
+      documents: [
+        {
+          id: "SIG1-DOC-001",
+          type: "PAN",
+          reference: "https://example.com/rajesh-pan.pdf",
+          status: "Verified",
+          uploadedDate: "2026-08-24",
+          verifiedDate: "2026-08-25",
+          verifiedBy: "Admin User",
+        },
+        {
+          id: "SIG1-DOC-002",
+          type: "Aadhaar",
+          reference: "https://example.com/rajesh-aadhaar.pdf",
+          status: "Pending",
+          uploadedDate: "2026-08-24",
+        },
+        {
+          id: "SIG1-DOC-003",
+          type: "Address Proof",
+          reference: "https://example.com/rajesh-address.pdf",
+          status: "Pending",
+          uploadedDate: "2026-08-24",
+        },
+      ],
+    },
+
+    {
+      id: "SIG-002",
+      name: "Priya Sharma",
+      designation: "Director",
+      pan: "PQRSX5678G",
+      aadhaar: "XXXX-XXXX-5678",
+
+      documents: [
+        {
+          id: "SIG2-DOC-001",
+          type: "PAN",
+          reference: "https://example.com/priya-pan.pdf",
+          status: "Verified",
+          uploadedDate: "2026-08-24",
+          verifiedDate: "2026-08-25",
+          verifiedBy: "Admin User",
+        },
+        {
+          id: "SIG2-DOC-002",
+          type: "Aadhaar",
+          reference: "https://example.com/priya-aadhaar.pdf",
+          status: "Verified",
+          uploadedDate: "2026-08-24",
+          verifiedDate: "2026-08-25",
+          verifiedBy: "Admin User",
+        },
+        {
+          id: "SIG2-DOC-003",
+          type: "Address Proof",
+          reference: "https://example.com/priya-address.pdf",
+          status: "Pending",
+          uploadedDate: "2026-08-24",
+        },
+      ],
+    },
+  ],
+
+  activity: [
+    {
+      id: "ACT-001",
+      date: "2026-08-24",
+      description: "Organisation customer created",
+      actor: "Branch User",
+    },
+  ],
+
+  createdAt: "2026-08-24T10:00:00Z",
+  createdBy: "USR-001",
+}
 ]
 
 export const LOAN_PRODUCTS: LoanProduct[] = [

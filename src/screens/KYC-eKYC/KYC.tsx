@@ -34,12 +34,20 @@ export default function KYCScreen() {
   const detail = customers.find((c) => c.id === selected) ?? null;
 
   // ── Overall Approve / Reject KYC
-  const allVerified = detail
-    ? REQUIRED_DOC_TYPES.every((t) => docFor(detail, t)?.status === "Verified")
+  const allDocumentsVerified = detail
+    ? detail.documents.length > 0 &&
+      detail.documents.every((doc) => doc.status === "Verified")
     : false;
 
+  const ekycCompleted = detail
+    ? docFor(detail, "Aadhaar")?.status === "Verified" &&
+      docFor(detail, "Photo")?.status === "Verified"
+    : false;
+
+  const canApproveKyc = allDocumentsVerified || ekycCompleted;
   function approveKYC() {
-    if (!detail) return;
+    if (!detail || !canApproveKyc) return;
+
     updateCustomer(
       detail.id,
       {
@@ -47,10 +55,12 @@ export default function KYCScreen() {
         kycDetails: {
           ...detail.kycDetails,
           verificationDate: todayISO(),
-          verificationSource: "Manual",
+          verificationSource: ekycCompleted ? "eKYC" : "Manual",
         },
       },
-      "KYC approved — all documents verified",
+      ekycCompleted
+        ? "KYC approved — eKYC completed"
+        : "KYC approved — all available documents verified",
     );
   }
 
@@ -323,7 +333,7 @@ export default function KYCScreen() {
           <div className="p-5 space-y-5">
             <div className="md:hidden mb-4 text-[10px]">
               <button onClick={() => setShowCustomerList(true)}>
-                ☰  Customers
+                ☰ Customers
               </button>
             </div>
             {/* Customer header */}
@@ -352,19 +362,18 @@ export default function KYCScreen() {
                   Reject KYC
                 </button>
                 <button
-                  disabled={!allVerified}
+                  disabled={!canApproveKyc}
                   onClick={approveKYC}
                   title={
-                    !allVerified
-                      ? "All required documents must be Verified first"
+                    !canApproveKyc
+                      ? "Verify all available documents or complete Aadhaar OTP and Face verification"
                       : ""
                   }
                   className="px-3 py-1.5 text-[10px] font-mono font-medium rounded"
                   style={{
-                    background: allVerified ? "#22c55e" : "#1a2030",
-                    color: allVerified ? "#000" : "#3a5060",
-                    fontWeight: 600,
-                    cursor: allVerified ? "pointer" : "not-allowed",
+                    background: canApproveKyc ? "#22c55e" : "#1a2030",
+                    color: canApproveKyc ? "#000" : "#3a5060",
+                    cursor: canApproveKyc ? "pointer" : "not-allowed",
                   }}
                 >
                   Approve KYC ✓

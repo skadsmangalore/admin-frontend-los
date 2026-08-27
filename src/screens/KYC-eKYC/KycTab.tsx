@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Customer, CustomerDocumentRecord, Signatory } from "../../types";
+import type { Customer, CustomerDocumentRecord } from "../../types";
 import {
   REQUIRED_DOC_TYPES,
   REQUIRED_ENTITY_DOC_TYPES,
@@ -8,8 +8,6 @@ import {
   entityDocFor,
   signatoryDocFor,
   verifyDocumentApi,
-  approveKycApi,
-  rejectKycApi,
   saveKycNotesApi,
 } from "./KycApi";
 
@@ -17,10 +15,12 @@ function WorkflowStep({
   label,
   active,
   done,
+  rejected,
 }: {
   label: string;
   active?: boolean;
   done?: boolean;
+  rejected?: boolean;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -28,7 +28,13 @@ function WorkflowStep({
         className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-mono font-bold shrink-0"
         style={{
           background: done ? "#22c55e22" : active ? "#5ba3ff22" : "#1a2030",
-          color: done ? "#22c55e" : active ? "#5ba3ff" : "#3a5060",
+          color: rejected
+            ? "#f0455f"
+            : done
+              ? "#22c55e"
+              : active
+                ? "#5ba3ff"
+                : "#3a5060",
           border: `1px solid ${
             done ? "#22c55e44" : active ? "#5ba3ff44" : "#1a2030"
           }`,
@@ -39,7 +45,13 @@ function WorkflowStep({
       <span
         className="text-[10px] font-mono"
         style={{
-          color: done ? "#22c55e" : active ? "#c8d8e8" : "#3a5060",
+          color: rejected
+            ? "#f0455f"
+            : done
+              ? "#22c55e"
+              : active
+                ? "#c8d8e8"
+                : "#3a5060",
         }}
       >
         {label}
@@ -102,10 +114,10 @@ function DocumentCard({
       {doc && status === "Verified" && (
         <div>
           <div className="text-[9px] font-mono" style={{ color: "#3a5060" }}>
-            VerifiedDate: {doc.verifiedDate}
+            Verified Date: {doc.verifiedDate}
           </div>
           <div className="text-[9px] font-mono" style={{ color: "#3a5060" }}>
-            VerifiedBy: {doc.verifiedBy}
+            Verified By: {doc.verifiedBy}
           </div>
 
           <button
@@ -122,7 +134,7 @@ function DocumentCard({
         </div>
       )}
 
-      {doc && (status === "Pending" || status === "Rejected") && (
+      {doc && status === "Pending" && (
         <div className="mt-1 space-y-1">
           <button
             onClick={() => onView(doc)}
@@ -167,6 +179,38 @@ function DocumentCard({
               Reject
             </button>
           </div>
+        </div>
+      )}
+
+      {doc && status === "Rejected" && (
+        <div className="mt-1 space-y-2">
+          <div className="text-[9px] font-mono" style={{ color: "#f0455f" }}>
+            Document rejected
+          </div>
+
+          <button
+            onClick={() => onView(doc)}
+            className="w-full py-1 text-[9px] font-mono rounded"
+            style={{
+              background: "#5ba3ff22",
+              color: "#5ba3ff",
+              border: "1px solid #5ba3ff44",
+            }}
+          >
+            View Document
+          </button>
+
+          <button
+            onClick={() => onVerify(docType)}
+            className="w-full py-1 text-[9px] font-mono rounded"
+            style={{
+              background: "#f0a63a22",
+              color: "#f0a63a",
+              border: "1px solid #f0a63a44",
+            }}
+          >
+            Re-Verify
+          </button>
         </div>
       )}
     </div>
@@ -317,25 +361,25 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
         (type) => docFor(customer, type)?.status === "Verified",
       );
 
-  function approveKYC() {
-    if (!allVerified) return;
+  // function approveKYC() {
+  //   if (!allVerified) return;
 
-    approveKycApi(customer.kycDetails).then((patch) => {
-      onUpdateCustomer(patch, "KYC approved — all documents verified");
-    });
-  }
+  //   approveKycApi(customer.kycDetails).then((patch) => {
+  //     onUpdateCustomer(patch, "KYC approved — all documents verified");
+  //   });
+  // }
 
-  function rejectKYC() {
-    if (!rejectReason.trim()) return;
+  // function rejectKYC() {
+  //   if (!rejectReason.trim()) return;
 
-    const reason = rejectReason.trim();
+  //   const reason = rejectReason.trim();
 
-    rejectKycApi(customer.kycDetails, reason).then((patch) => {
-      onUpdateCustomer(patch, `KYC rejected — ${reason}`);
-      setRejectReason("");
-      setShowRejectBox(false);
-    });
-  }
+  //   rejectKycApi(customer.kycDetails, reason).then((patch) => {
+  //     onUpdateCustomer(patch, `KYC rejected — ${reason}`);
+  //     setRejectReason("");
+  //     setShowRejectBox(false);
+  //   });
+  // }
 
   function saveNotes() {
     if (!notes.trim()) return;
@@ -344,6 +388,19 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
       onUpdateCustomer(patch, "Reviewer notes updated");
     });
   }
+
+  const documentsUploaded = isOrganisation
+    ? (customer.entityDocuments?.length ?? 0) > 0 ||
+      (customer.signatories?.some((s) => s.documents.length > 0) ?? false)
+    : customer.documents.length > 0;
+
+  const pendingStep = customer.kycStatus === "Pending";
+
+  const inReviewStep = customer.kycStatus === "In Review";
+
+  const verifiedStep = customer.kycStatus === "Verified";
+
+  const rejectedStep = customer.kycStatus === "Rejected";
 
   return (
     <>
@@ -362,42 +419,38 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
         </div>
 
         <div className="flex items-center gap-4">
-          <WorkflowStep
-            label="Documents Uploaded"
-            done={customer.documents.length > 0}
-          />
+          <WorkflowStep label="Documents Uploaded" done={documentsUploaded} />
+
           <div className="flex-1 h-px" style={{ background: "#1a2030" }} />
 
           <WorkflowStep
             label="Pending"
-            active={customer.kycStatus === "Pending"}
-            done={
-              customer.kycStatus === "In Review" ||
-              customer.kycStatus === "Verified" ||
-              customer.kycStatus === "Rejected"
-            }
+            active={pendingStep}
+            done={inReviewStep || verifiedStep || rejectedStep}
           />
+
           <div className="flex-1 h-px" style={{ background: "#1a2030" }} />
 
           <WorkflowStep
             label="In Review"
-            active={customer.kycStatus === "In Review"}
-            done={
-              customer.kycStatus === "Verified" ||
-              customer.kycStatus === "Rejected"
-            }
+            active={inReviewStep}
+            done={verifiedStep || rejectedStep}
           />
+
           <div className="flex-1 h-px" style={{ background: "#1a2030" }} />
 
           <WorkflowStep
             label="Verified"
-            done={customer.kycStatus === "Verified"}
+            active={verifiedStep}
+            done={verifiedStep}
           />
+
           <div className="flex-1 h-px" style={{ background: "#1a2030" }} />
 
           <WorkflowStep
             label="Rejected"
-            done={customer.kycStatus === "Rejected"}
+            active={customer.kycStatus === "Rejected"}
+            rejected={customer.kycStatus === "Rejected"}
           />
         </div>
       </div>
@@ -431,20 +484,17 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
           </div>
 
           <div className="p-4 grid grid-cols-3 gap-3">
-            {REQUIRED_DOC_TYPES.map((docType) => {
-              const doc = docFor(customer, docType);
-              return (
-                <DocumentCard
-                  key={docType}
-                  docType={docType}
-                  doc={doc}
-                  viewed={doc ? viewedDocs.has(doc.id) : false}
-                  onView={viewDocument}
-                  onVerify={(t) => reviewCustomerDocument(t, "Verified")}
-                  onReject={(t) => reviewCustomerDocument(t, "Rejected")}
-                />
-              );
-            })}
+            {customer.documents.map((doc) => (
+              <DocumentCard
+                key={doc.id}
+                docType={doc.type}
+                doc={doc}
+                viewed={viewedDocs.has(doc.id)}
+                onView={viewDocument}
+                onVerify={(t) => reviewCustomerDocument(t, "Verified")}
+                onReject={(t) => reviewCustomerDocument(t, "Rejected")}
+              />
+            ))}
           </div>
         </div>
       )}
@@ -478,20 +528,17 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
             </div>
 
             <div className="p-4 grid grid-cols-3 gap-3">
-              {REQUIRED_ENTITY_DOC_TYPES.map((docType) => {
-                const doc = entityDocFor(customer, docType);
-                return (
-                  <DocumentCard
-                    key={docType}
-                    docType={docType}
-                    doc={doc}
-                    viewed={doc ? viewedDocs.has(doc.id) : false}
-                    onView={viewDocument}
-                    onVerify={(t) => reviewEntityDocument(t, "Verified")}
-                    onReject={(t) => reviewEntityDocument(t, "Rejected")}
-                  />
-                );
-              })}
+              {customer.documents.map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  docType={doc.type}
+                  doc={doc}
+                  viewed={viewedDocs.has(doc.id)}
+                  onView={viewDocument}
+                  onVerify={(t) => reviewCustomerDocument(t, "Verified")}
+                  onReject={(t) => reviewCustomerDocument(t, "Rejected")}
+                />
+              ))}
             </div>
           </div>
 
@@ -510,7 +557,7 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
                 className="text-[9px] font-mono uppercase tracking-wider"
                 style={{ color: "#3a5060" }}
               >
-                Authorized Signatories &amp; Beneficial Owners
+                Authorized Signatories & Beneficial Owners
               </div>
               <div
                 className="text-[9px] font-mono mt-1"
@@ -562,8 +609,8 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span
+                      <div>
+                        {/* <span
                           className="text-[8px] font-mono px-1.5 py-0.5 rounded"
                           style={{
                             color: sigVerified ? "#22c55e" : "#f0a63a",
@@ -574,9 +621,9 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
                           }}
                         >
                           {sigVerified ? "Verified" : "Pending"}
-                        </span>
+                        </span> */}
                         <span
-                          className="text-[10px] font-mono"
+                          className="text-lg font-mono mr-5"
                           style={{ color: "#3a5060" }}
                         >
                           {expanded ? "▲" : "▼"}
@@ -586,32 +633,29 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
 
                     {expanded && (
                       <div className="p-3 grid grid-cols-3 gap-3">
-                        {REQUIRED_DOC_TYPES.map((docType) => {
-                          const doc = signatoryDocFor(signatory, docType);
-                          return (
-                            <DocumentCard
-                              key={docType}
-                              docType={docType}
-                              doc={doc}
-                              viewed={doc ? viewedDocs.has(doc.id) : false}
-                              onView={viewDocument}
-                              onVerify={(t) =>
-                                reviewSignatoryDocument(
-                                  signatory.id,
-                                  t,
-                                  "Verified",
-                                )
-                              }
-                              onReject={(t) =>
-                                reviewSignatoryDocument(
-                                  signatory.id,
-                                  t,
-                                  "Rejected",
-                                )
-                              }
-                            />
-                          );
-                        })}
+                        {signatory.documents.map((doc) => (
+                          <DocumentCard
+                            key={doc.id}
+                            docType={doc.type}
+                            doc={doc}
+                            viewed={viewedDocs.has(doc.id)}
+                            onView={viewDocument}
+                            onVerify={(t) =>
+                              reviewSignatoryDocument(
+                                signatory.id,
+                                t,
+                                "Verified",
+                              )
+                            }
+                            onReject={(t) =>
+                              reviewSignatoryDocument(
+                                signatory.id,
+                                t,
+                                "Rejected",
+                              )
+                            }
+                          />
+                        ))}
                       </div>
                     )}
                   </div>

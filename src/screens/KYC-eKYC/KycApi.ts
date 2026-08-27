@@ -6,8 +6,8 @@ import type {
 } from "../../types";
 
 export const REQUIRED_DOC_TYPES = [
-  "PAN Card",
-  "Aadhaar Card",
+  "PAN",
+  "Aadhaar",
   "Income Proof",
   "Address Proof",
   "Signature",
@@ -17,8 +17,7 @@ export const REQUIRED_DOC_TYPES = [
 export const REQUIRED_ENTITY_DOC_TYPES = [
   "Certificate of Incorporation",
   "GST Certificate",
-  "Company PAN",
-  "MOA/AOA",
+  "PAN",
   "Registered Address Proof",
 ];
 
