@@ -13,6 +13,7 @@ import {
   Eye,
   Ban,
   CircleCheck,
+  Calendar,
 } from "lucide-react";
 
 import {
@@ -77,6 +78,7 @@ export default function BranchManagement() {
   const [saving, setSaving] = useState(false);
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const today = new Date().toISOString().split("T")[0];
 
   // ============================================================
   // LOAD BRANCHES
@@ -173,8 +175,9 @@ export default function BranchManagement() {
 
     setFormData({
       ...emptyForm,
+      type: "Sub Branch",
       branchId: `BRN-${String(nextNumber).padStart(4, "0")}`,
-      ifscCode: `Bank${String(nextNumber).padStart(4, "0")}`,
+      ifscCode: `BANK${String(nextNumber).padStart(5, "0")}`,
     });
 
     setShowModal(true);
@@ -230,42 +233,22 @@ export default function BranchManagement() {
   async function handleSaveBranch() {
     console.log("FORM DATA:", formData);
 
-    // ============================================================
-    // VALIDATION
-    // ============================================================
+    const selectedDate = new Date(formData.dateOpened);
+    const today = new Date();
 
-    if (!formData.branchId.trim()) {
-      alert("Branch ID is empty");
+    today.setHours(0, 0, 0, 0);
+
+    if (selectedDate > today) {
+      alert("Future dates are not allowed");
       return;
     }
-
-    if (!formData.bankName.trim()) {
-      alert("Bank Name is empty");
-      return;
-    }
-
-    if (!formData.ifscCode.trim()) {
-      alert("IFSC Code is empty");
-      return;
-    }
-
-    if (!formData.location.trim()) {
-      alert("Location is empty");
-      return;
-    }
-
-    if (!formData.branchContact.trim()) {
-      alert("Branch Contact Number is empty");
-      return;
-    }
-
     if (!formData.branchEmail.trim()) {
       alert("Branch Email is empty");
       return;
     }
 
-    if (!formData.managerName.trim()) {
-      alert("Manager Name is empty");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.branchEmail)) {
+      alert("Please enter a valid Branch Email");
       return;
     }
 
@@ -274,16 +257,10 @@ export default function BranchManagement() {
       return;
     }
 
-    if (!formData.contactNumber.trim()) {
-      alert("Manager Contact Number is empty");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.managerEmail)) {
+      alert("Please enter a valid Manager Email");
       return;
     }
-
-    if (!formData.dateOpened.trim()) {
-      alert("Date Opened is empty");
-      return;
-    }
-
     // ============================================================
     // SAVE / UPDATE
     // ============================================================
@@ -729,36 +706,39 @@ export default function BranchManagement() {
                           <Eye size={14} />
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteBranch(branch.id)}
-                          disabled={deletingId === branch.id}
-                          title="Delete branch"
-                          className="rounded-md border border-red-800/40 bg-red-500/10 p-1.5 text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleBranchStatus(branch)}
-                          title={
-                            branch.status === "Active"
-                              ? "Deactivate branch"
-                              : "Activate branch"
-                          }
-                          className={
-                            branch.status === "Active"
-                              ? "rounded-md border border-orange-800/40 bg-orange-500/10 p-1.5 text-orange-400 transition hover:bg-orange-500/20"
-                              : "rounded-md border border-green-800/40 bg-green-500/10 p-1.5 text-green-400 transition hover:bg-green-500/20"
-                          }
-                        >
-                          {branch.status === "Active" ? (
-                            <Ban size={15} />
-                          ) : (
-                            <CircleCheck size={15} />
-                          )}
-                        </button>
+                        {branch.type !== "Head Office" && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBranch(branch.id)}
+                            disabled={deletingId === branch.id}
+                            title="Delete branch"
+                            className="rounded-md border border-red-800/40 bg-red-500/10 p-1.5 text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                        {branch.type !== "Head Office" && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBranchStatus(branch)}
+                            title={
+                              branch.status === "Active"
+                                ? "Deactivate branch"
+                                : "Activate branch"
+                            }
+                            className={
+                              branch.status === "Active"
+                                ? "rounded-md border border-orange-800/40 bg-orange-500/10 p-1.5 text-orange-400 transition hover:bg-orange-500/20"
+                                : "rounded-md border border-green-800/40 bg-green-500/10 p-1.5 text-green-400 transition hover:bg-green-500/20"
+                            }
+                          >
+                            {branch.status === "Active" ? (
+                              <Ban size={15} />
+                            ) : (
+                              <CircleCheck size={15} />
+                            )}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1148,23 +1128,23 @@ export default function BranchManagement() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
-                      Branch Type
-                    </label>
+                  {!editingBranch && (
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        Branch Type
+                      </label>
 
-                    <select
-                      value={formData.type}
-                      onChange={(event) =>
-                        handleInputChange("type", event.target.value)
-                      }
-                      className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
-                    >
-                      <option value="Head Office">Head Office</option>
-
-                      <option value="Sub Branch">Sub Branch</option>
-                    </select>
-                  </div>
+                      <select
+                        value={formData.type}
+                        onChange={(event) =>
+                          handleInputChange("type", event.target.value)
+                        }
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
+                      >
+                        <option value="Sub Branch">Sub Branch</option>
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1252,7 +1232,10 @@ export default function BranchManagement() {
                       type="tel"
                       value={formData.branchContact}
                       onChange={(event) =>
-                        handleInputChange("branchContact", event.target.value)
+                        handleInputChange(
+                          "branchContact",
+                          event.target.value.replace(/\D/g, ""),
+                        )
                       }
                       placeholder="9089097123"
                       maxLength={10}
@@ -1298,9 +1281,7 @@ export default function BranchManagement() {
                     <input
                       type="text"
                       value={formData.operatingHours}
-                      onChange={(event) =>
-                        handleInputChange("operatingHours", event.target.value)
-                      }
+                     
                       placeholder="09:00 AM - 06:00 PM"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
@@ -1308,15 +1289,24 @@ export default function BranchManagement() {
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
-                      Date Opened <span className="text-red-400">*</span>
+                      Date Opened
                     </label>
 
                     <input
                       type="date"
                       value={formData.dateOpened}
-                      onChange={(event) =>
-                        handleInputChange("dateOpened", event.target.value)
-                      }
+                      max={today}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const today = new Date().toISOString().split("T")[0];
+
+                        if (value > today) {
+                          alert("Future dates are not allowed");
+                          return;
+                        }
+
+                        handleInputChange("dateOpened", value);
+                      }}
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
                     />
                   </div>
@@ -1375,7 +1365,10 @@ export default function BranchManagement() {
                       type="tel"
                       value={formData.contactNumber}
                       onChange={(event) =>
-                        handleInputChange("contactNumber", event.target.value)
+                        handleInputChange(
+                          "contactNumber",
+                          event.target.value.replace(/\D/g, ""),
+                        )
                       }
                       placeholder="9089097123"
                       maxLength={10}

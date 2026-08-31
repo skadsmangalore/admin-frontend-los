@@ -154,20 +154,64 @@ export interface Customer {
 // LOAN PRODUCT TYPES
 // ═════════════════════════════════════════════════════════════════════════════
 
+export type LoanType =
+  | "Home"
+  | "Auto"
+  | "Personal"
+  | "Business"
+  | "Education"
+  | "Gold"
+  | "Mortgage"
+  | "Agricultural"
+  | "Two-Wheeler"
+  | "Consumer Durable";
+
+export type RateType = "Fixed" | "Floating" | "Hybrid";
+
+export type LoanStatus = "Pending" | "Approved" | "Rejected";
+
 export interface LoanProduct {
-  id: string
-  name: string
-  type: 'Home' | 'Auto' | 'Personal' | 'Business'
-  minAmount: number
-  maxAmount: number
-  minTenure: number
-  maxTenure: number
-  rateType: 'Fixed' | 'Floating'
-  rate: number
-  processingFee: number
-  status: 'Active' | 'Inactive'
+  id: string;
+  code: string;
+  category: string;
+  name: string;
+  type: LoanType;
+  minAmount: number;
+  maxAmount: number;
+  minTenure: number;
+  maxTenure: number;
+  rateType: RateType;
+  rate: number;
+  processingFee: number;
+  prepaymentCharge?: string;
+  minCreditScore?: string;
+  collateralRequired?: string;
+  eligibilityCriteria?: string;
+  glAccount: string;
+  description?: string;
+  status: LoanStatus;
 }
 
+export interface LoanProductFormData {
+  code: string;
+  category: string;
+  name: string;
+  type: LoanType;
+  minAmount: string;
+  maxAmount: string;
+  minTenure: string;
+  maxTenure: string;
+  rateType: RateType;
+  rate: string;
+  processingFee: string;
+  prepaymentCharge: string;
+  minCreditScore: string;
+  collateralRequired: string;
+  eligibilityCriteria: string;
+  glAccount: string;
+  description: string;
+  status: LoanStatus;
+}
 // ═════════════════════════════════════════════════════════════════════════════
 // LOAN APPLICATION TYPES
 // ═════════════════════════════════════════════════════════════════════════════

@@ -11,9 +11,9 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 185000, otherMonthlyIncome: 12000, existingMonthlyObligations: 22000 },
     kycStatus: 'Verified', kycDetails: { verificationDate: '2026-05-20', verificationSource: 'CKYC', referenceNumber: 'KYC00010021', remarks: 'All documents matched NSDL/UIDAI records.' },
     documents: [
-      { id: 'D001', type: 'PAN', reference: 'AAAPS1234K', status: 'Verified', uploadedDate: '2026-05-12', verifiedDate: '2026-05-20', verifiedBy: 'amit.desai' },
-      { id: 'D002', type: 'Aadhaar', reference: 'XXXX-XXXX-4521', status: 'Verified', uploadedDate: '2026-05-12', verifiedDate: '2026-05-20', verifiedBy: 'amit.desai' },
-      { id: 'D003', type: 'Address Proof', status: 'Verified', uploadedDate: '2026-05-12', verifiedDate: '2026-05-20', verifiedBy: 'amit.desai' },
+      { id: 'D001', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-05-12', verifiedDate: '2026-05-20', verifiedBy: 'amit.desai' },
+      { id: 'D002', type: 'Aadhaar', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-05-12', verifiedDate: '2026-05-20', verifiedBy: 'amit.desai' },
+      { id: 'D003', type: 'Address Proof', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-05-12', verifiedDate: '2026-05-20', verifiedBy: 'amit.desai' },
     ],
     activity: [
       { id: 'AC001', date: '2026-05-20', description: 'KYC verified', actor: 'amit.desai' },
@@ -30,9 +30,9 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 62000, otherMonthlyIncome: 0, existingMonthlyObligations: 8000 },
     kycStatus: 'In Review', kycDetails: { verificationSource: 'Manual', referenceNumber: 'KYC00010022', remarks: 'Income proof clear, PAN verified against NSDL. Awaiting bank statement review.' },
     documents: [
-      { id: 'D004', type: 'PAN', reference: 'BBBPN5678L', status: 'Verified', uploadedDate: '2026-07-19', verifiedDate: '2026-07-20', verifiedBy: 'meena.iyer' },
-      { id: 'D005', type: 'Aadhaar', reference: 'XXXX-XXXX-7789', status: 'Verified', uploadedDate: '2026-07-19', verifiedDate: '2026-07-20', verifiedBy: 'meena.iyer' },
-      { id: 'D006', type: 'Bank Statement', status: 'Pending', uploadedDate: '2026-07-19' },
+      { id: 'D004', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-07-19', verifiedDate: '2026-07-20', verifiedBy: 'meena.iyer' },
+      { id: 'D005', type: 'Aadhaar', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-07-19', verifiedDate: '2026-07-20', verifiedBy: 'meena.iyer' },
+      { id: 'D006', type: 'Bank Statement',reference: "https://example.com/incorporation.pdf", status: 'Pending', uploadedDate: '2026-07-19' },
     ],
     activity: [
       { id: 'AC003', date: '2026-07-20', description: 'Income proof (Form 16) uploaded — KYC moved to In Review', actor: 'meena.iyer' },
@@ -49,9 +49,9 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 950000, otherMonthlyIncome: 0, existingMonthlyObligations: 180000 },
     kycStatus: 'In Review', kycDetails: { verificationSource: 'Manual', referenceNumber: 'KYC00010023', remarks: 'GST and incorporation documents verified. Awaiting director KYC.' },
     documents: [
-      { id: 'D007', type: 'PAN', reference: 'CCCCT9012M', status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
-      { id: 'D008', type: 'GST Certificate', status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
-      { id: 'D009', type: 'Director KYC', status: 'Pending', uploadedDate: '2026-07-21',verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+      { id: 'D007', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+      { id: 'D008', type: 'GST Certificate',reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+      { id: 'D009', type: 'Director KYC', reference: "https://example.com/incorporation.pdf", status: 'Pending', uploadedDate: '2026-07-21',verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
     ],
     activity: [
       { id: 'AC005', date: '2026-07-23', description: 'GST and incorporation documents verified', actor: 'pradeep.nair' },
@@ -84,9 +84,9 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 420000, otherMonthlyIncome: 30000, existingMonthlyObligations: 95000 },
     kycStatus: 'Verified', kycDetails: { verificationDate: '2026-05-05', verificationSource: 'CKYC', referenceNumber: 'KYC00010025', remarks: 'Verified via DSA-assisted onboarding.' },
     documents: [
-      { id: 'D011', type: 'PAN', reference: 'EEEPV7890P', status: 'Verified', uploadedDate: '2026-04-30', verifiedDate: '2026-05-05', verifiedBy: 'sunita.rao' },
-      { id: 'D012', type: 'Aadhaar', reference: 'XXXX-XXXX-8890', status: 'Verified', uploadedDate: '2026-04-30', verifiedDate: '2026-05-05', verifiedBy: 'sunita.rao' },
-      { id: 'D013', type: 'Address Proof', status: 'Verified', uploadedDate: '2026-04-30', verifiedDate: '2026-05-05', verifiedBy: 'sunita.rao' },
+      { id: 'D011', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-04-30', verifiedDate: '2026-05-05', verifiedBy: 'sunita.rao' },
+      { id: 'D012', type: 'Aadhaar', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-04-30', verifiedDate: '2026-05-05', verifiedBy: 'sunita.rao' },
+      { id: 'D013', type: 'Address Proof',reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-04-30', verifiedDate: '2026-05-05', verifiedBy: 'sunita.rao' },
     ],
     activity: [
       { id: 'AC008', date: '2026-05-05', description: 'KYC verified', actor: 'sunita.rao' },
@@ -103,7 +103,7 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 38000, otherMonthlyIncome: 0, existingMonthlyObligations: 4000 },
     kycStatus: 'Pending', kycDetails: { remarks: 'Registered — no documents uploaded yet.' },
     documents: [
-      { id: 'D010', type: 'PAN', reference: 'DDDPA3456N', status: 'Pending', uploadedDate: '2026-08-08' },
+      { id: 'D010', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Pending', uploadedDate: '2026-08-08' },
     ],
     activity: [
       { id: 'AC010', date: '2026-08-10', description: 'Customer registered via Web Portal — awaiting KYC', actor: 'Web Portal sync' },
@@ -119,9 +119,9 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 128000, otherMonthlyIncome: 8000, existingMonthlyObligations: 18000 },
     kycStatus: 'Verified', kycDetails: { verificationDate: '2026-05-12', verificationSource: 'CKYC', referenceNumber: 'KYC00010027' },
     documents: [
-      { id: 'D014', type: 'PAN', reference: 'GGGPV6789R', status: 'Verified', uploadedDate: '2026-05-05', verifiedDate: '2026-05-12', verifiedBy: 'ravi.shankar' },
-      { id: 'D015', type: 'Aadhaar', reference: 'XXXX-XXXX-6634', status: 'Verified', uploadedDate: '2026-05-05', verifiedDate: '2026-05-12', verifiedBy: 'ravi.shankar' },
-      { id: 'D016', type: 'Address Proof', status: 'Verified', uploadedDate: '2026-05-05', verifiedDate: '2026-05-12', verifiedBy: 'ravi.shankar' },
+      { id: 'D014', type: 'PAN',reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-05-05', verifiedDate: '2026-05-12', verifiedBy: 'ravi.shankar' },
+      { id: 'D015', type: 'Aadhaar', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-05-05', verifiedDate: '2026-05-12', verifiedBy: 'ravi.shankar' },
+      { id: 'D016', type: 'Address Proof',reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-05-05', verifiedDate: '2026-05-12', verifiedBy: 'ravi.shankar' },
     ],
     activity: [
       { id: 'AC011', date: '2026-05-12', description: 'KYC verified', actor: 'ravi.shankar' },
@@ -138,9 +138,9 @@ export const CUSTOMERS: Customer[] = [
     financial: { monthlyNetIncome: 42000, otherMonthlyIncome: 3000, existingMonthlyObligations: 5000 },
     kycStatus: 'In Review', kycDetails: { verificationSource: 'Manual', referenceNumber: 'KYC00010028', remarks: 'PAN and Aadhaar verified, address proof under review.' },
     documents: [
-      { id: 'D017', type: 'PAN', reference: 'HHHPR0123S', status: 'Verified', uploadedDate: '2026-06-25', verifiedDate: '2026-06-27', verifiedBy: 'meena.iyer' },
-      { id: 'D018', type: 'Aadhaar', reference: 'XXXX-XXXX-9945', status: 'Verified', uploadedDate: '2026-06-25', verifiedDate: '2026-06-27', verifiedBy: 'meena.iyer' },
-      { id: 'D019', type: 'Address Proof', status: 'Pending', uploadedDate: '2026-06-25' },
+      { id: 'D017', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-06-25', verifiedDate: '2026-06-27', verifiedBy: 'meena.iyer' },
+      { id: 'D018', type: 'Aadhaar', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-06-25', verifiedDate: '2026-06-27', verifiedBy: 'meena.iyer' },
+      { id: 'D019', type: 'Address Proof',reference: "https://example.com/incorporation.pdf", status: 'Pending', uploadedDate: '2026-06-25' },
     ],
     activity: [
       { id: 'AC013', date: '2026-06-27', description: 'PAN and Aadhaar verified', actor: 'meena.iyer' },
@@ -192,8 +192,8 @@ export const CUSTOMERS: Customer[] = [
   },
 
     documents: [
-      { id: 'D007', type: 'PAN', reference: 'CCCCT9012M', status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
-      { id: 'D008', type: 'GST Certificate', status: 'Pending', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+      { id: 'D007', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Verified', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
+      { id: 'D008', type: 'GST Certificate', reference: "https://example.com/incorporation.pdf", status: 'Pending', uploadedDate: '2026-07-21', verifiedDate: '2026-07-23', verifiedBy: 'pradeep.nair' },
     ],
 
   entityDocuments: [
@@ -308,14 +308,14 @@ export const CUSTOMERS: Customer[] = [
 }
 ]
 
-export const LOAN_PRODUCTS: LoanProduct[] = [
-  { id: 'LP001', name: 'HomeSure Prime', type: 'Home', minAmount: 500000, maxAmount: 50000000, minTenure: 12, maxTenure: 360, rateType: 'Floating', rate: 8.65, processingFee: 0.5, status: 'Active' },
-  { id: 'LP002', name: 'AutoDrive Loan', type: 'Auto', minAmount: 100000, maxAmount: 3000000, minTenure: 12, maxTenure: 84, rateType: 'Fixed', rate: 9.25, processingFee: 1.0, status: 'Active' },
-  { id: 'LP003', name: 'QuickCash Personal', type: 'Personal', minAmount: 50000, maxAmount: 2500000, minTenure: 6, maxTenure: 60, rateType: 'Fixed', rate: 12.50, processingFee: 2.0, status: 'Active' },
-  { id: 'LP004', name: 'BizGrow Term Loan', type: 'Business', minAmount: 1000000, maxAmount: 100000000, minTenure: 12, maxTenure: 120, rateType: 'Floating', rate: 10.75, processingFee: 1.5, status: 'Active' },
-  { id: 'LP005', name: 'HomeSure Classic', type: 'Home', minAmount: 300000, maxAmount: 20000000, minTenure: 12, maxTenure: 240, rateType: 'Fixed', rate: 9.10, processingFee: 0.75, status: 'Active' },
-  { id: 'LP006', name: 'MicroBiz Loan', type: 'Business', minAmount: 100000, maxAmount: 2000000, minTenure: 6, maxTenure: 60, rateType: 'Fixed', rate: 14.00, processingFee: 2.5, status: 'Inactive' },
-]
+// export const LOAN_PRODUCTS: LoanProduct[] = [
+//   { id: 'LP001', name: 'HomeSure Prime', type: 'Home', minAmount: 500000, maxAmount: 50000000, minTenure: 12, maxTenure: 360, rateType: 'Floating', rate: 8.65, processingFee: 0.5, status: 'Active' },
+//   { id: 'LP002', name: 'AutoDrive Loan', type: 'Auto', minAmount: 100000, maxAmount: 3000000, minTenure: 12, maxTenure: 84, rateType: 'Fixed', rate: 9.25, processingFee: 1.0, status: 'Active' },
+//   { id: 'LP003', name: 'QuickCash Personal', type: 'Personal', minAmount: 50000, maxAmount: 2500000, minTenure: 6, maxTenure: 60, rateType: 'Fixed', rate: 12.50, processingFee: 2.0, status: 'Active' },
+//   { id: 'LP004', name: 'BizGrow Term Loan', type: 'Business', minAmount: 1000000, maxAmount: 100000000, minTenure: 12, maxTenure: 120, rateType: 'Floating', rate: 10.75, processingFee: 1.5, status: 'Active' },
+//   { id: 'LP005', name: 'HomeSure Classic', type: 'Home', minAmount: 300000, maxAmount: 20000000, minTenure: 12, maxTenure: 240, rateType: 'Fixed', rate: 9.10, processingFee: 0.75, status: 'Active' },
+//   { id: 'LP006', name: 'MicroBiz Loan', type: 'Business', minAmount: 100000, maxAmount: 2000000, minTenure: 6, maxTenure: 60, rateType: 'Fixed', rate: 14.00, processingFee: 2.5, status: 'Inactive' },
+// ]
 
 export const LOAN_APPLICATIONS: LoanApplication[] = [
   { id: 'A001', applicationNo: 'LMS/2026/00001', customerId: 'C001', customerName: 'Rajesh Kumar Sharma', productName: 'HomeSure Prime', amount: 4500000, tenure: 240, purpose: 'Home Purchase', status: 'Sanctioned', appliedDate: '2026-07-16', branch: 'Mumbai Main', emi: 39842, creditScore: 742, assignedTo: 'Amit Desai' },
@@ -405,7 +405,7 @@ export const branchMockData: Branch[] = [ {
   },
   {
     id: 2,
-    type: 'Head Office',
+    type: 'Sub Branch',
     branchId: 'Bnk-0002',
     bankName: 'Bank Name',
     ifscCode: 'BANK00002',
