@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft, Landmark, Eye } from 'lucide-react'
+import { ApiError, ApiUnavailableError } from './customer/api/apiClient'
+import { signinAdmin } from './customer/api/adminAuthApi'
 
 interface EnhancedAuthProps {
   mode: 'login' | 'forgot-password'
@@ -51,7 +53,7 @@ export default function EnhancedAuth({
   // STEP 1: Email & Password Entry
   // ──────────────────────────────────────────────────────────────
 
-  function handleLoginSubmit(e: React.FormEvent) {
+  async function handleLoginSubmit(e: React.FormEvent) {
   e.preventDefault()
 
   setIsLoading(true)
@@ -67,6 +69,22 @@ export default function EnhancedAuth({
   if (!email.includes('@')) {
     setError('Invalid email format')
     setIsLoading(false)
+    return
+  }
+
+  if (isAdmin) {
+    try {
+      await signinAdmin(email, password)
+      onLoginSuccess()
+    } catch (err) {
+      if (err instanceof ApiError || err instanceof ApiUnavailableError) {
+        setError(err.message)
+      } else {
+        setError('Unable to sign in. Please try again.')
+      }
+    } finally {
+      setIsLoading(false)
+    }
     return
   }
 

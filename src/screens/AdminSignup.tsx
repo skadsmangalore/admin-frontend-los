@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Landmark, Eye } from 'lucide-react'
+import {
+  requestAdminPasswordReset,
+  signupAdmin,
+  verifyAdminPasswordResetOtp,
+} from './customer/api/adminAuthApi'
 
 interface AdminSignupProps {
   onSignupSuccess: () => void
@@ -47,7 +52,14 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const [isLoading, setIsLoading] = useState(false)
 
-  // ──────────────────────────────────────────────────────────────
+  const passwordRequirements = [
+    { label: 'Min 8 characters', met: password.length >= 8 },
+    { label: '1 uppercase letter', met: /[A-Z]/.test(password) },
+    { label: '1 number', met: /[0-9]/.test(password) },
+    { label: '1 special character (!@#$%^&*)', met: /[!@#$%^&*]/.test(password) },
+  ]
+  const isPasswordValid = passwordRequirements.every((requirement) => requirement.met)
+
   // OTP TIMER
   // ──────────────────────────────────────────────────────────────
 
@@ -88,95 +100,47 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   // GENERATE OTP
   // ──────────────────────────────────────────────────────────────
 
-  function handleGenerateOtp(e: React.FormEvent) {
+  async function handleGenerateOtp(e: React.FormEvent) {
     e.preventDefault()
-
     setError('')
     setIsLoading(true)
 
-    // Validate email
-    if (!email) {
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedEmail) {
       setError('Please enter your email address')
       setIsLoading(false)
       return
     }
-
-    if (!email.includes('@')) {
+    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
       setError('Invalid email format')
       setIsLoading(false)
       return
     }
-
-    // Validate password
-    if (!password) {
-      setError('Please enter your password')
+    if (!isPasswordValid) {
+      setError('Password must have at least 8 characters, an uppercase letter, a number, and a special character (!@#$%^&*)')
       setIsLoading(false)
       return
     }
-
-    if (password.length < 6) {
-      setError(
-        'Password must contain at least 6 characters'
-      )
-      setIsLoading(false)
-      return
-    }
-
-    // Validate confirm password
-    if (!confirmPassword) {
-      setError('Please confirm your password')
-      setIsLoading(false)
-      return
-    }
-
-    // Password matching validation
     if (password !== confirmPassword) {
       setError('Passwords do not match')
       setIsLoading(false)
       return
     }
 
-    // Simulate OTP generation
-    setTimeout(() => {
-      const expiry = new Date(
-        Date.now() + 5 * 60 * 1000
-      )
-
-      setOtpExpiry(expiry)
-
-      setOtp([
-        '',
-        '',
-        '',
-        '',
-        '',
-        '',
-      ])
-
+    try {
+      await signupAdmin(normalizedEmail, password)
+      setEmail(normalizedEmail)
+      setOtp(['', '', '', '', '', ''])
       setOtpAttempts(0)
-
+      setOtpExpiry(new Date(Date.now() + 5 * 60 * 1000))
       setOtpTimeRemaining('5:00')
-
       setStep('otp')
-
-      setError('')
-
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send verification code')
+    } finally {
       setIsLoading(false)
-
-      // Demo OTP
-      console.log('ADMIN SIGNUP OTP: 123456')
-
-      console.log(
-        'AUDIT: ADMIN_SIGNUP_OTP_GENERATED',
-        {
-          email,
-          timestamp:
-            new Date().toISOString(),
-        }
-      )
-    }, 800)
+    }
   }
-
   // ──────────────────────────────────────────────────────────────
   // OTP INPUT
   // ──────────────────────────────────────────────────────────────
@@ -211,147 +175,59 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   // OTP VERIFY
   // ──────────────────────────────────────────────────────────────
 
-  function handleOtpVerify() {
+  async function handleOtpVerify() {
     setError('')
-
     const otpCode = otp.join('')
-
-    // Check OTP length
     if (otpCode.length !== 6) {
-      setError(
-        'Please enter all 6 digits'
-      )
+      setError('Please enter all 6 digits')
       return
     }
-
-    // Check maximum attempts
     if (otpAttempts >= 3) {
-      setError(
-        'Too many failed attempts. Please request a new OTP.'
-      )
+      setError('Too many failed attempts. Please request a new OTP.')
       return
     }
-
-    // Check OTP expiry
-    if (
-      otpExpiry &&
-      new Date() > otpExpiry
-    ) {
-      setError(
-        'OTP has expired. Please request a new one.'
-      )
+    if (otpExpiry && new Date() > otpExpiry) {
+      setError('OTP has expired. Please request a new one.')
       return
     }
 
     setIsLoading(true)
-
-    // Simulate OTP verification
-    setTimeout(() => {
-      // Demo OTP
-      if (otpCode === '123456') {
-        console.log(
-          'AUDIT: ADMIN_SIGNUP_SUCCESS',
-          {
-            email,
-            timestamp:
-              new Date().toISOString(),
-          }
-        )
-
-        setIsLoading(false)
-
-        // Clear signup data
-        setEmail('')
-        setPassword('')
-        setConfirmPassword('')
-
-        setOtp([
-          '',
-          '',
-          '',
-          '',
-          '',
-          '',
-        ])
-
-        // IMPORTANT:
-        // This sends the user back to Admin Login
-        onSignupSuccess()
-      } else {
-        const newAttempts =
-          otpAttempts + 1
-
-        setOtpAttempts(newAttempts)
-
-        const remaining =
-          3 - newAttempts
-
-        if (remaining <= 0) {
-          setError(
-            'Too many failed attempts. Please request a new OTP.'
-          )
-        } else {
-          setError(
-            `Invalid OTP. ${remaining} attempts remaining.`
-          )
-        }
-
-        setOtp([
-          '',
-          '',
-          '',
-          '',
-          '',
-          '',
-        ])
-
-        setIsLoading(false)
-      }
-    }, 800)
+    try {
+      const response = await verifyAdminPasswordResetOtp(email, otpCode)
+      if (!response.verified) throw new Error(response.message || 'Invalid OTP')
+      setEmail('')
+      setPassword('')
+      setConfirmPassword('')
+      setOtp(['', '', '', '', '', ''])
+      onSignupSuccess()
+    } catch (err) {
+      setOtpAttempts((attempts) => attempts + 1)
+      setError(err instanceof Error ? err.message : 'Invalid OTP')
+      setOtp(['', '', '', '', '', ''])
+    } finally {
+      setIsLoading(false)
+    }
   }
-
   // ──────────────────────────────────────────────────────────────
   // RESEND OTP
   // ──────────────────────────────────────────────────────────────
 
-  function handleResendOtp() {
-    if (isLoading) {
-      return
-    }
-
-    setOtp([
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-    ])
-
-    setOtpAttempts(0)
-
-    const newExpiry = new Date(
-      Date.now() + 5 * 60 * 1000
-    )
-
-    setOtpExpiry(newExpiry)
-
-    setOtpTimeRemaining('5:00')
-
+  async function handleResendOtp() {
+    if (isLoading) return
+    setIsLoading(true)
+    setOtp(['', '', '', '', '', ''])
     setError('')
-
-    console.log('ADMIN SIGNUP OTP: 123456')
-
-    console.log(
-      'AUDIT: ADMIN_SIGNUP_OTP_RESENT',
-      {
-        email,
-        timestamp:
-          new Date().toISOString(),
-      }
-    )
+    try {
+      await requestAdminPasswordReset(email)
+      setOtpAttempts(0)
+      setOtpExpiry(new Date(Date.now() + 5 * 60 * 1000))
+      setOtpTimeRemaining('5:00')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend verification code')
+    } finally {
+      setIsLoading(false)
+    }
   }
-
   // ──────────────────────────────────────────────────────────────
   // BACK TO SIGNUP
   // ──────────────────────────────────────────────────────────────
@@ -502,6 +378,15 @@ const [showConfirmPassword, setShowConfirmPassword] = useState(false)
       {showPassword ? <Eye size={18} /> : <Eye size={18} />}
     </button>
   </div>
+
+  <div className="mt-3 space-y-1 text-xs">
+    {passwordRequirements.map((requirement) => (
+      <div key={requirement.label} className={requirement.met ? 'text-[#22c55e]' : 'text-[#698199]'}>
+        {requirement.met ? '✓' : '○'} {requirement.label}
+      </div>
+    ))}
+  </div>
+
 </div>
 
             {/* Confirm Password */}

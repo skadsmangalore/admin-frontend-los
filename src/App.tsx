@@ -412,7 +412,7 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   function handlePasswordResetSuccess() {
-    setAuthState('staff-login')
+    setAuthState('admin-login')
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
