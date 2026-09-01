@@ -1,13 +1,12 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Search, Inbox, AlertTriangle } from 'lucide-react'
-import { CUSTOMERS } from '../../data'
-import type { KYCStatus, CustomerActiveStatus, Customer } from '../../types'
-import { KYC_STATUS_COLOR, SOURCE_COLOR, ACTIVE_STATUS_COLOR, ONBOARDING_PENDING_STATUSES, applyDormancyAutoInactivation } from './customerConstants'
+import type { CustomerActiveStatus, Customer } from '../../types'
+import { KYC_STATUS_COLOR, SOURCE_COLOR, ACTIVE_STATUS_COLOR, ONBOARDING_PENDING_STATUSES } from './customerConstants'
 import { Badge, Pagination, DataToolbar, StatusToggleBadge, StatusChangeModal } from './customerUI'
-import { customersToCSV, downloadCSV, parseCustomersCSV } from './customerIO'
-import { advanceOnboardingStatus, importCustomersFile, ApiUnavailableError } from './api/customerApi'
+import { customersToCSV, downloadCSV } from './customerIO'
+import { advanceOnboardingStatus, fetchCustomers, importCustomersFile, updateCustomer } from './api/customerApi'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
-import { customersSet, customersAdded, customerUpdated, customerActivityAdded } from '../../store/customersSlice'
+import { customersSet, customersAdded, customerUpdated } from '../../store/customersSlice'
 
 const PAGE_SIZE = 10
 
@@ -17,9 +16,8 @@ interface OnboardingRequestsProps {
 
 export default function OnboardingRequests({ onViewCustomer }: OnboardingRequestsProps) {
   const dispatch = useAppDispatch()
-  // Reactive list from the Redux store (single source of truth across all
-  // three Customer Management screens), seeded from and kept in sync with
-  // the shared data.ts CUSTOMERS array so KYC.tsx etc. keep working.
+  // The Redux store is populated only by the Customer API; no demo customers
+  // are seeded in this module.
   const customers = useAppSelector((s) => s.customers.items)
   const [search, setSearch] = useState('')
   const [sourceFilter, setSourceFilter] = useState('All')
@@ -29,31 +27,21 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
   // Row whose Active/Inactive status badge was clicked, if any.
   const [statusModalCustomerId, setStatusModalCustomerId] = useState<string | null>(null)
 
-  // Sweep once on mount too, so a customer who crosses the 12-month
-  // dormancy threshold while the app is open (not just at first load)
-  // still gets caught the next time this screen is visited.
-  useEffect(() => {
-    const { items: swept, changedIds } = applyDormancyAutoInactivation(CUSTOMERS)
-    if (changedIds.length > 0) {
-      swept.forEach((c, i) => { CUSTOMERS[i] = c })
-      dispatch(customersSet([...swept]))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  function handleRefresh() {
+  async function handleRefresh() {
     setRefreshing(true)
-    // Re-sweep for newly-dormant (12+ months inactive) customers on every
-    // refresh too, not just at app startup, and keep data.ts's CUSTOMERS in
-    // sync since KYC.tsx and other modules read that array directly.
-    const { items: swept, changedIds } = applyDormancyAutoInactivation(CUSTOMERS)
-    if (changedIds.length > 0) {
-      swept.forEach((c, i) => { CUSTOMERS[i] = c })
+    setActionError('')
+    try {
+      const response = await fetchCustomers({ page: 1, pageSize: 1000 })
+      dispatch(customersSet(response.items))
+      setPage(1)
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not load onboarding requests.')
+    } finally {
+      setRefreshing(false)
     }
-    dispatch(customersSet([...swept]))
-    setPage(1)
-    window.setTimeout(() => setRefreshing(false), 400)
   }
+
+  useEffect(() => { void handleRefresh() }, [])
 
   function handleExport() {
     const rows = pending
@@ -61,35 +49,11 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
     downloadCSV(`onboarding-requests-${new Date().toISOString().slice(0, 10)}.csv`, csv)
   }
 
-  /**
-   * Bulk-onboard customers from a CSV file (same shape Export produces).
-   * Tries the real backend first (POST /api/customers/import); when no
-   * backend is configured yet it falls back to parsing the file locally
-   * with parseCustomersCSV, exactly like Customer Details' Import already
-   * does — kept consistent so both screens behave identically today and
-   * automatically pick up a real backend later with no UI changes.
-   */
   async function handleImportFile(file: File) {
-    try {
-      const response = await importCustomersFile(file)
-      if (response.importedCount > 0) {
-        CUSTOMERS.push(...response.imported)
-        dispatch(customersAdded(response.imported))
-      }
-      return { importedCount: response.importedCount, skipped: response.skipped }
-    } catch (err) {
-      if (!(err instanceof ApiUnavailableError)) throw err // real backend validation error - surface it as-is
-      const text = await file.text()
-      const nextIdStart = customers.length + 1
-      const { imported, skipped } = parseCustomersCSV(text, customers, nextIdStart)
-      if (imported.length > 0) {
-        CUSTOMERS.push(...imported)
-        dispatch(customersAdded(imported))
-      }
-      return { importedCount: imported.length, skipped }
-    }
+    const response = await importCustomersFile(file)
+    if (response.importedCount > 0) dispatch(customersAdded(response.imported))
+    return { importedCount: response.importedCount, skipped: response.skipped }
   }
-
   const pending = useMemo(() => {
     return customers.filter((c) => {
       if (!ONBOARDING_PENDING_STATUSES.includes(c.kycStatus)) return false
@@ -111,58 +75,21 @@ export default function OnboardingRequests({ onViewCustomer }: OnboardingRequest
   async function advanceStatus(id: string) {
     setActionError('')
     try {
-      // Real backend: server owns the Pending -> In Review -> Verified
-      // state machine (see POST /api/customers/{id}/kyc-status/advance).
       const updated = await advanceOnboardingStatus(id)
       dispatch(customerUpdated({ id, patch: updated }))
-      const idx = CUSTOMERS.findIndex((c) => c.id === id)
-      if (idx !== -1) CUSTOMERS[idx] = updated // keep the shared data.ts array in sync
     } catch (err) {
-      if (!(err instanceof ApiUnavailableError)) {
-        setActionError(err instanceof Error ? err.message : 'Could not update KYC status.')
-        return
-      }
-      // No backend yet — advance locally exactly as before.
-      const current = customers.find((c) => c.id === id)
-      if (!current) return
-      const next: KYCStatus = current.kycStatus === 'Pending' ? 'In Review' : 'Verified'
-      const patch = {
-        kycStatus: next,
-        kycDetails: { ...current.kycDetails, verificationDate: next === 'Verified' ? new Date().toISOString().slice(0, 10) : current.kycDetails.verificationDate },
-        activity: [...current.activity, { id: `AC-${id}-${current.activity.length + 1}`, date: new Date().toISOString().slice(0, 10), description: `KYC status moved to ${next}`, actor: 'CURRENT_USER' }],
-      }
-      dispatch(customerUpdated({ id, patch }))
-      // keep the shared data.ts array in sync since other screens (Customer Details, KYC) read from it directly
-      const idx = CUSTOMERS.findIndex((c) => c.id === id)
-      if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], ...patch }
+      setActionError(err instanceof Error ? err.message : 'Could not update KYC status.')
     }
   }
 
-  /**
-   * Changes a customer's Active/Inactive status directly from the list
-   * (used by the clickable Status badge). Mirrors the update pattern used
-   * elsewhere in Customer Management: optimistic Redux update + keep the
-   * shared data.ts CUSTOMERS array in sync for modules that read it directly.
-   */
-  function changeCustomerStatus(id: string, newStatus: CustomerActiveStatus, reason: string) {
-    const patch = {
-      status: newStatus,
-      statusReason: reason,
-      statusChangedDate: new Date().toISOString().slice(0, 10),
-      statusChangedBy: 'CURRENT_USER',
+  async function changeCustomerStatus(id: string, newStatus: CustomerActiveStatus, reason: string) {
+    try {
+      const updated = await updateCustomer(id, { status: newStatus, statusReason: reason })
+      dispatch(customerUpdated({ id, patch: updated }))
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update customer status.')
     }
-    dispatch(customerUpdated({ id, patch }))
-    const entry = {
-      id: `AC-${id}-${Date.now()}`,
-      date: new Date().toISOString().slice(0, 10),
-      description: `Customer status changed to ${newStatus}${reason ? ` — ${reason}` : ''}`,
-      actor: 'CURRENT_USER',
-    }
-    dispatch(customerActivityAdded({ id, entry }))
-    const idx = CUSTOMERS.findIndex((c) => c.id === id)
-    if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], ...patch, activity: [...CUSTOMERS[idx].activity, entry] }
   }
-
   const sources = ['All', 'Consumer App', 'Web Portal', 'Branch', 'Agent/DSA', 'Employee']
 
   return (

@@ -1,21 +1,20 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Search, ArrowLeft, Plus, LayoutDashboard, List as ListIcon } from 'lucide-react'
-import { CUSTOMERS, LOAN_APPLICATIONS } from '../../data'
-import type { Customer, CustomerSource, EmploymentType, Gender, Screen } from '../../types'
+import type { Customer, CustomerSource, EmploymentType, Gender, LoanApplication, Screen } from '../../types'
 import {
   KYC_STATUS_COLOR, DOCUMENT_STATUS_COLOR, ACTIVE_STATUS_COLOR, SOURCE_COLOR,
   STATES, EMPLOYMENT_TYPES, GENDERS,
   formatCurrency, netAvailableIncome, validateMobile, validateEmail, validatePincode,
 } from './customerConstants'
 import { Badge, Pagination, DataToolbar, StatusToggleBadge, StatusChangeModal } from './customerUI'
-import { customersToCSV, downloadCSV, downloadBlob, parseCustomersCSV } from './customerIO'
+import { downloadBlob } from './customerIO'
 import {
   fetchCustomers, importCustomersFile, exportCustomers,
   updateCustomer as updateCustomerApi, addCustomerActivity as addCustomerActivityApi,
-  ApiUnavailableError, isBackendConfigured, type CustomerListQuery,
+  type CustomerListQuery,
 } from './api/customerApi'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
-import { customersSet, customersAdded, customerUpdated, customerActivityAdded } from '../../store/customersSlice'
+import { customersSet, customersAdded, customerUpdated } from '../../store/customersSlice'
 
 const PAGE_SIZE = 10
 const PROFILE_TABS = ['Overview', 'Applications', 'KYC', 'Documents', 'Employment', 'Financial', 'Account', 'Activity'] as const
@@ -39,9 +38,7 @@ export default function CustomerDetails({
   returnScreen, onNavigate,
 }: CustomerDetailsProps) {
   const dispatch = useAppDispatch()
-  // Reactive list from the Redux store (single source of truth shared with
-  // CustomerCreation/OnboardingRequests), kept in sync with the shared
-  // data.ts CUSTOMERS array so KYC.tsx etc. keep working unchanged.
+  // Customer records are loaded only from the Customer API into Redux.
   const customers = useAppSelector((s) => s.customers.items)
   const [view, setView] = useState<'dashboard' | 'list'>('list')
   const [selectedId, setSelectedId] = useState<string | null>(initialCustomerId ?? null)
@@ -71,12 +68,8 @@ export default function CustomerDetails({
   const selected = customers.find((c) => c.id === selectedId) ?? null
 
   // ── Refresh / Import / Export ─────────────────────────────────────────────────
-  // usingLocalData starts true whenever no backend is configured at all (the
-  // common case until Spring Boot exists) so the toolbar can say so plainly
-  // rather than silently pretending everything's live.
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
-  const [usingLocalData, setUsingLocalData] = useState(!isBackendConfigured())
   const [dataError, setDataError] = useState('')
 
   function currentListQuery(): CustomerListQuery {
@@ -96,25 +89,17 @@ export default function CustomerDetails({
     setRefreshing(true)
     setDataError('')
     try {
-      const response = await fetchCustomers(currentListQuery())
+      const response = await fetchCustomers({ ...currentListQuery(), page: 1, pageSize: 1000 })
       dispatch(customersSet(response.items))
-      setUsingLocalData(false)
     } catch (err) {
-      // No backend yet, or it's unreachable right now - fall back to
-      // re-syncing from the local/mock source array so Refresh still does
-      // something useful today. A real ApiError (backend up but rejected
-      // the request) surfaces to the user instead of failing silently.
-      if (err instanceof ApiUnavailableError) {
-        dispatch(customersSet([...CUSTOMERS]))
-        setUsingLocalData(true)
-      } else {
-        setDataError(err instanceof Error ? err.message : 'Could not refresh the customer list.')
-      }
+      setDataError(err instanceof Error ? err.message : 'Could not refresh the customer list.')
     } finally {
       setPage(1)
       setRefreshing(false)
     }
   }
+
+  useEffect(() => { void handleRefresh() }, [])
 
   async function handleExport() {
     setExporting(true)
@@ -123,70 +108,29 @@ export default function CustomerDetails({
       const blob = await exportCustomers(currentListQuery())
       downloadBlob(`customers-${new Date().toISOString().slice(0, 10)}.csv`, blob)
     } catch (err) {
-      if (err instanceof ApiUnavailableError) {
-        const rows = filtered.length > 0 ? filtered : customers
-        downloadCSV(`customers-${new Date().toISOString().slice(0, 10)}.csv`, customersToCSV(rows))
-      } else {
-        setDataError(err instanceof Error ? err.message : 'Could not export the customer list.')
-      }
+      setDataError(err instanceof Error ? err.message : 'Could not export the customer list.')
     } finally {
       setExporting(false)
     }
   }
 
   async function handleImportFile(file: File) {
-    try {
-      const response = await importCustomersFile(file)
-      if (response.importedCount > 0) {
-        CUSTOMERS.push(...response.imported)
-        dispatch(customersAdded(response.imported))
-      }
-      return { importedCount: response.importedCount, skipped: response.skipped }
-    } catch (err) {
-      if (!(err instanceof ApiUnavailableError)) throw err // real backend validation error - surface it as-is
-      const text = await file.text()
-      const nextIdStart = customers.length + 1
-      const { imported, skipped } = parseCustomersCSV(text, customers, nextIdStart)
-      if (imported.length > 0) {
-        CUSTOMERS.push(...imported)
-        dispatch(customersAdded(imported))
-      }
-      return { importedCount: imported.length, skipped }
-    }
+    const response = await importCustomersFile(file)
+    if (response.importedCount > 0) dispatch(customersAdded(response.imported))
+    return { importedCount: response.importedCount, skipped: response.skipped }
   }
 
   function updateCustomer(id: string, patch: Partial<Customer>) {
-    // Optimistic local update so the UI reflects the edit immediately.
-    const stamped = { ...patch, updatedAt: new Date().toISOString().slice(0, 10), updatedBy: 'CURRENT_USER' }
-    dispatch(customerUpdated({ id, patch: stamped }))
-    const idx = CUSTOMERS.findIndex((c) => c.id === id)
-    if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], ...stamped }
-
-    // Persist to the backend in the background (PATCH /api/customers/{id}).
-    // On no-backend-configured this just resolves to the local state above,
-    // which is already applied — no user-visible effect either way.
-    updateCustomerApi(id, patch).catch((err) => {
-      if (!(err instanceof ApiUnavailableError)) {
-        setDataError(err instanceof Error ? err.message : 'Could not save the change to the server.')
-      }
-    })
+    updateCustomerApi(id, patch)
+      .then((updated) => dispatch(customerUpdated({ id, patch: updated })))
+      .catch((err) => setDataError(err instanceof Error ? err.message : 'Could not save the change to the server.'))
   }
 
   function addActivity(id: string, description: string) {
-    const entry = { id: `AC-${id}-${Date.now()}`, date: new Date().toISOString().slice(0, 10), description, actor: 'CURRENT_USER' }
-    dispatch(customerActivityAdded({ id, entry }))
-    const idx = CUSTOMERS.findIndex((c) => c.id === id)
-    if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], activity: [...CUSTOMERS[idx].activity, entry] }
-
-    // Persist to the backend in the background (POST /api/customers/{id}/activity).
-    addCustomerActivityApi(id, description).catch((err) => {
-      if (!(err instanceof ApiUnavailableError)) {
-        setDataError(err instanceof Error ? err.message : 'Could not save the activity entry to the server.')
-      }
-    })
+    addCustomerActivityApi(id, description)
+      .then((updated) => dispatch(customerUpdated({ id, patch: updated })))
+      .catch((err) => setDataError(err instanceof Error ? err.message : 'Could not save the activity entry to the server.'))
   }
-
-  // ── Dashboard metrics ──────────────────────────────────────────────────────────
   const metrics = useMemo(() => {
     const total = customers.length
     const active = customers.filter((c) => c.status === 'Active').length
@@ -197,7 +141,9 @@ export default function CustomerDetails({
     const viaApp = total - manual
     const kycPending = customers.filter((c) => c.kycStatus === 'Pending' || c.kycStatus === 'In Review').length
     const kycVerified = customers.filter((c) => c.kycStatus === 'Verified').length
-    const withApplications = customers.filter((c) => LOAN_APPLICATIONS.some((a) => a.customerId === c.id)).length
+    // Loan applications will be provided by the Loan Application API; do not
+    // display sample records from src/data.ts in Customer Management.
+    const withApplications = 0
 
     const sourceCounts: Record<string, number> = {}
     customers.forEach((c) => { sourceCounts[c.source] = (sourceCounts[c.source] ?? 0) + 1 })
@@ -244,7 +190,7 @@ export default function CustomerDetails({
   // PROFILE VIEW
   // ═══════════════════════════════════════════════════════════════════════════
   if (selected) {
-    const apps = LOAN_APPLICATIONS.filter((a) => a.customerId === selected.id)
+    const apps: LoanApplication[] = []
     return (
       <CustomerProfile
         customer={selected}
@@ -348,7 +294,6 @@ export default function CustomerDetails({
               onImportFile={handleImportFile}
               refreshing={refreshing}
               exporting={exporting}
-              usingLocalData={usingLocalData}
               dataError={dataError}
               onDismissError={() => setDataError('')}
             />
@@ -370,7 +315,7 @@ export default function CustomerDetails({
                 </thead>
                 <tbody>
                   {pageItems.map((c) => {
-                    const appCount = LOAN_APPLICATIONS.filter((a) => a.customerId === c.id).length
+                    const appCount = 0
                     return (
                       <tr
                         key={c.id}
@@ -520,7 +465,7 @@ function DashboardView({ metrics }: { metrics: any }) {
 
 interface CustomerProfileProps {
   customer: Customer
-  applications: typeof LOAN_APPLICATIONS
+  applications: LoanApplication[]
   activeTab: ProfileTab
   onTabChange: (t: ProfileTab) => void
   onBack: () => void
@@ -792,7 +737,7 @@ function InfoRow({ label, value, mono }: { label: string; value: string; mono?: 
 }
 
 // ── Applications Tab ────────────────────────────────────────────────────────
-function ApplicationsTab({ applications, onCreateApplication }: { applications: typeof LOAN_APPLICATIONS; onCreateApplication: () => void }) {
+function ApplicationsTab({ applications, onCreateApplication }: { applications: LoanApplication[]; onCreateApplication: () => void }) {
   return (
     <div>
       <div className="flex justify-between items-center mb-3">

@@ -1,19 +1,13 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { CUSTOMERS } from '../data'
 import type { Customer, CustomerActivityEntry } from '../types'
-import { applyDormancyAutoInactivation } from '../screens/customer/customerConstants'
 
 export interface CustomersState {
   items: Customer[]
 }
 
-// Sweep for 12-months-dormant customers once at startup so the Active/Inactive
-// status shown across Onboarding Requests, Customer Details and the Dashboard
-// is correct from the first render, not just after a manual Refresh.
-const { items: seededItems } = applyDormancyAutoInactivation(CUSTOMERS)
-
 const initialState: CustomersState = {
-  items: seededItems,
+  // Customer Management is API-backed. Never seed it from src/data.ts.
+  items: [],
 }
 
 const customersSlice = createSlice({

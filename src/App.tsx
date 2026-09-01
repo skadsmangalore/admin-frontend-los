@@ -23,6 +23,7 @@ import Landing from './screens/Landing'
 import EnhancedAuth from './screens/EnhancedAuth'
 import PasswordResetScreen from './screens/PasswordResetScreen'
 import AdminSignup from './screens/AdminSignup'
+import type { AdminAuthResponse } from './screens/customer/api/adminAuthApi'
 
 import DocumentManagement from './screens/DocumentManagement'
 import AIUnderwriting from './screens/AIUnderwriting'
@@ -349,14 +350,14 @@ export default function App() {
   // LOGIN SUCCESS
   // ─────────────────────────────────────────────────────────────────────────────
 
-  function handleLoginSuccess() {
-    const mockSession: AuthSession = {
-      userId: 'USR001',
-      email: 'officer@bank.com',
-      name: 'John Doe',
-      role: 'Loan Officer',
-      branch: 'Mumbai Main',
-      accessToken: 'mock-token-' + Date.now(),
+  function handleLoginSuccess(account?: AdminAuthResponse) {
+    const session: AuthSession = {
+      userId: account?.id ?? 'USR001',
+      email: account?.email ?? 'officer@bank.com',
+      name: account ? 'Administrator' : 'John Doe',
+      role: account ? 'Admin' : 'Loan Officer',
+      branch: account ? 'Head Office' : 'Mumbai Main',
+      accessToken: account ? '' : 'mock-token-' + Date.now(),
       tokenType: 'Bearer',
       createdAt: new Date().toISOString(),
       expiresAt: new Date(
@@ -364,23 +365,23 @@ export default function App() {
       ).toISOString(),
       lastActivityAt: new Date().toISOString(),
       isEmailVerified: true,
-      isMfaVerified: true,
-      ipAddress: '192.168.1.1',
+      isMfaVerified: !account,
+      ipAddress: '',
       userAgent: navigator.userAgent,
     }
 
-    setSession(mockSession)
+    setSession(session)
 
     localStorage.setItem(
       'authSession',
-      JSON.stringify(mockSession),
+      JSON.stringify(session),
     )
 
     console.log('AUDIT: LOGIN_COMPLETE', {
-      userId: mockSession.userId,
-      email: mockSession.email,
+      userId: session.userId,
+      email: session.email,
       timestamp: new Date().toISOString(),
-      ipAddress: mockSession.ipAddress,
+      ipAddress: session.ipAddress,
     })
 
     setAuthState('dashboard')
@@ -422,7 +423,7 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   function handlePasswordResetSuccess() {
-    setAuthState('staff-login')
+    setAuthState('admin-login')
   }
 
   // ─────────────────────────────────────────────────────────────────────────────

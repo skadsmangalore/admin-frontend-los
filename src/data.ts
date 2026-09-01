@@ -1,6 +1,8 @@
 import type { Customer, LoanProduct, LoanApplication, AuditLog, Branch } from './types'
 
-export const CUSTOMERS: Customer[] = [
+// Kept only as historical design/reference data. Customer Management must not
+// consume this collection; live records are provided by the Customer API.
+const CUSTOMER_REFERENCE_DATA: Customer[] = [
   {
     id: 'C001', type: 'Individual', status: 'Active', source: 'Branch', registeredBranch: 'Mumbai Main',
     createdAt: '2026-05-12', createdBy: 'amit.desai',
@@ -308,6 +310,9 @@ export const CUSTOMERS: Customer[] = [
 }
 ]
 
+/** No customer records are seeded into the application. */
+export const CUSTOMERS: Customer[] = []
+
 // export const LOAN_PRODUCTS: LoanProduct[] = [
 //   { id: 'LP001', name: 'HomeSure Prime', type: 'Home', minAmount: 500000, maxAmount: 50000000, minTenure: 12, maxTenure: 360, rateType: 'Floating', rate: 8.65, processingFee: 0.5, status: 'Active' },
 //   { id: 'LP002', name: 'AutoDrive Loan', type: 'Auto', minAmount: 100000, maxAmount: 3000000, minTenure: 12, maxTenure: 84, rateType: 'Fixed', rate: 9.25, processingFee: 1.0, status: 'Active' },
@@ -434,21 +439,21 @@ export const branchMockData: Branch[] = [ {
     status: 'Active',
          operatingHours:'09:00 AM - 06:00 PM',              
     dateOpened:'03-06-2009'
- }, 
-  // {
-  //   id: 4,
-  //   type: 'Sub Branch',
-  //   branchId: 'Bnk-0004',
-  //   bankName: 'Bank Name',
-  //   ifscCode: 'BANK00004',
-  //   location: 'Bangalore',
-  //   branchContact:'9876543218',
-  //   branchEmail:'branch@gmail.com',
-  //   managerName: 'Manager4',
-  //   managerEmail: 'manager4@gmail.com',
-  //   contactNumber: '9089097126',
-  //   status: 'Inactive',
-  //   operatingHours:'09:00 AM - 06:00 PM',              
-  //   dateOpened:'03-06-2009'
-  // }
+  },
+  {
+    id: 4,
+    type: 'Sub Branch',
+    branchId: 'Bnk-0004',
+    bankName: 'Bank Name',
+    ifscCode: 'BANK00004',
+    location: 'Bangalore',
+    branchContact:'9876543218',
+    branchEmail:'branch@gmail.com',
+    managerName: 'Manager4',
+    managerEmail: 'manager4@gmail.com',
+    contactNumber: '9089097126',
+    status: 'Inactive',
+    operatingHours:'09:00 AM - 06:00 PM',              
+    dateOpened:'03-06-2009'
+  }
 ]

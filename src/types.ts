@@ -51,6 +51,14 @@ export type KYCStatus =
   | "Rejected"
   | "Expired";
 export type DocumentStatus = "Verified" | "Pending" | "Missing" | "Rejected";
+export type OccupationType = "Salaried" | "Self-Employed" | "Business Owner" | "Professional" | "Homemaker" | "Retired" | "Student" | "Other";
+export type IncomeSource = "Salary" | "Business Income" | "Rental Income" | "Investment Income" | "Pension" | "Agriculture" | "Other";
+export type OrgConstitution = "Proprietorship" | "Partnership" | "LLP" | "Private Limited" | "Public Limited" | "Trust" | "Society" | "HUF" | "Government" | "Other";
+export type OrgOperationType = "Single" | "Joint" | "Either or Survivor" | "Any One or Survivor" | "All Jointly";
+export type BankAccountType = "Savings" | "Current" | "Overdraft" | "Cash Credit";
+export type AccountHoldingType = "Single" | "Joint";
+export type NomineeRelationship = "Spouse" | "Father" | "Mother" | "Son" | "Daughter" | "Brother" | "Sister" | "Other";
+export type ESignStatus = "Not Started" | "Signed";
 
 export interface CustomerAddress {
   type: AddressType
@@ -101,6 +109,44 @@ export interface CustomerActivityEntry {
   actor?: string
 }
 
+export interface BeneficialOwnerDetails {
+  name: string;
+  panOrId?: string;
+  sharePercentage?: number;
+}
+
+export interface OrganisationDetails {
+  entityName: string;
+  operationType?: OrgOperationType;
+  constitution?: OrgConstitution;
+  mcaRegistrationNo?: string;
+  industryType?: string;
+  annualTurnover?: number;
+  gstin?: string;
+  beneficialOwners?: BeneficialOwnerDetails[];
+}
+
+export interface AccountDetails {
+  branchName: string;
+  branchId: string;
+  ifscCode: string;
+  accountType: BankAccountType;
+  holdingType: AccountHoldingType;
+}
+
+export interface NomineeDetails {
+  name: string;
+  relationship: NomineeRelationship;
+}
+
+export interface LocationVerification {
+  verified: boolean;
+  latitude?: number;
+  longitude?: number;
+  checkedAt?: string;
+  note?: string;
+}
+
 export interface Signatory {
   id: string;
   name: string;
@@ -136,10 +182,20 @@ export interface Customer {
   email: string;
 
   address: CustomerAddress;
+  currentAddress?: CustomerAddress;
+  permanentAddress?: CustomerAddress;
 
   employment: CustomerEmployment;
 
   financial: CustomerFinancial;
+  occupationType?: OccupationType;
+  sourceOfIncome?: IncomeSource;
+  annualIncome?: number;
+  organisation?: OrganisationDetails;
+  accountDetails?: AccountDetails;
+  nominee?: NomineeDetails;
+  eSignStatus?: ESignStatus;
+  locationVerification?: LocationVerification;
 
   kycStatus: KYCStatus;
   kycDetails: CustomerKYCDetails;

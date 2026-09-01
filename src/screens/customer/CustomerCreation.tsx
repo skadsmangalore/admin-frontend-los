@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Check, AlertTriangle, ArrowRight, ArrowLeft, MapPin, Upload, PenTool, Plus, Trash2, LocateFixed } from 'lucide-react'
-import { CUSTOMERS } from '../../data'
 import type {
   Customer, CustomerType, CustomerSource, Gender, EmploymentType, AddressType,
   OccupationType, IncomeSource, OrgConstitution, OrgOperationType, BankAccountType, AccountHoldingType,
@@ -13,7 +12,7 @@ import {
   validatePAN, validateMobile, validateEmail, validatePincode, validateAadhaar, formatCurrency,
   validateMCARegistrationNo, validateIFSC, validateGSTIN,
 } from './customerConstants'
-import { createCustomer, ApiUnavailableError, type CreateCustomerPayload } from './api/customerApi'
+import { createCustomer, type CreateCustomerPayload } from './api/customerApi'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
 import { customerAdded } from '../../store/customersSlice'
 
@@ -446,39 +445,12 @@ export default function CustomerCreation({ onCustomerCreated, onViewCustomer, on
 
     setSubmitting(true)
     try {
-      // Try the real backend first.
       const created = await createCustomer(payload)
-      CUSTOMERS.push(created) // keep the shared data.ts array in sync — KYC.tsx and other modules read it directly
       dispatch(customerAdded(created))
       setCreatedCustomer(created)
       onCustomerCreated?.(created)
     } catch (err) {
-      if (!(err instanceof ApiUnavailableError)) {
-        // Real backend validation/duplicate-PAN error (e.g. 409) — surface it, don't fall back silently.
-        setSubmitError(err instanceof Error ? err.message : 'Could not create the customer.')
-        return
-      }
-      // No backend configured yet — build the record locally exactly as before.
-      const id = `C${String(CUSTOMERS.length + 1).padStart(3, '0')}`
-      const now = new Date().toISOString().slice(0, 10)
-      const documents = [
-        { id: `DOC-${id}-1`, type: 'Identity Proof', status: 'Pending' as const, uploadedDate: now, remarks: form.identityProofFileName },
-        { id: `DOC-${id}-2`, type: 'Address Proof', status: 'Pending' as const, uploadedDate: now, remarks: form.addressProofFileName },
-        { id: `DOC-${id}-3`, type: 'Income Proof', status: 'Pending' as const, uploadedDate: now, remarks: form.incomeProofFileName },
-      ]
-      const newCustomer: Customer = {
-        ...payload,
-        id,
-        createdAt: now,
-        createdBy: 'CURRENT_USER',
-        kycStatus: 'Pending',
-        documents,
-        activity: [{ id: `AC-${id}-1`, date: now, description: `Customer registered via ${form.source}`, actor: 'CURRENT_USER' }],
-      }
-      CUSTOMERS.push(newCustomer)
-      dispatch(customerAdded(newCustomer))
-      setCreatedCustomer(newCustomer)
-      onCustomerCreated?.(newCustomer)
+      setSubmitError(err instanceof Error ? err.message : 'Could not create the customer.')
     } finally {
       setSubmitting(false)
     }
