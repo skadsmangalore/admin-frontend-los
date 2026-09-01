@@ -27,6 +27,7 @@ import {
 import { PieChart } from "react-minimal-pie-chart";
 import { createRoot } from "react-dom/client";
 import BranchPrintReport from "./BranchPrintReport";
+import BranchSinglePrintReport from "./BranchSinglePrintReport";
 
 import type {
   Branch,
@@ -46,7 +47,7 @@ const emptyForm: BranchFormData = {
   managerName: "",
   managerEmail: "",
   contactNumber: "",
-  operatingHours: "09:00 AM - 06:00 PM",
+  operatingHours: "10:00 AM - 05:00 PM",
   dateOpened: "",
 };
 
@@ -76,6 +77,7 @@ export default function BranchManagement() {
   const [formData, setFormData] = useState<BranchFormData>(emptyForm);
 
   const [saving, setSaving] = useState(false);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const today = new Date().toISOString().split("T")[0];
@@ -90,8 +92,21 @@ export default function BranchManagement() {
     (b) => b.type === "Head Office",
   ).length;
 
-  const subBranchCount = branches.filter((b) => b.type === "Sub Branch").length;5
+  const subBranchCount = branches.filter((b) => b.type === "Sub Branch").length;
+  const hasHeadOffice = branches.some(
+    (branch) => branch.type === "Head Office",
+  );
+  const [errors, setErrors] = useState({
+    branchContact: "",
+    branchEmail: "",
+    managerName: "",
+    managerEmail: "",
+    contactNumber: "",
+    ifscCode: "",
+    location: "",
+  });
 
+  const ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;
   // ============================================================
   // LOAD BRANCHES
   // ============================================================
@@ -120,35 +135,34 @@ export default function BranchManagement() {
   // ============================================================
   // FILTER
   // ============================================================
-const filteredBranches = useMemo(() => {
-  const searchValue = search.toLowerCase().trim();
+  const filteredBranches = useMemo(() => {
+    const searchValue = search.toLowerCase().trim();
 
-  return branches
-    .filter((branch) => {
-      const matchesSearch =
-        searchValue === "" ||
-        branch.branchId.toLowerCase().includes(searchValue) ||
-        branch.bankName.toLowerCase().includes(searchValue) ||
-        branch.ifscCode.toLowerCase().includes(searchValue) ||
-        branch.location.toLowerCase().includes(searchValue) ||
-        branch.managerName.toLowerCase().includes(searchValue) ||
-        branch.managerEmail.toLowerCase().includes(searchValue) ||
-        branch.contactNumber.includes(searchValue);
+    return branches
+      .filter((branch) => {
+        const matchesSearch =
+          searchValue === "" ||
+          branch.branchId.toLowerCase().includes(searchValue) ||
+          branch.bankName.toLowerCase().includes(searchValue) ||
+          branch.ifscCode.toLowerCase().includes(searchValue) ||
+          branch.location.toLowerCase().includes(searchValue) ||
+          branch.managerName.toLowerCase().includes(searchValue) ||
+          branch.managerEmail.toLowerCase().includes(searchValue) ||
+          branch.contactNumber.includes(searchValue);
 
-      const matchesType =
-        typeFilter === "All" || branch.type === typeFilter;
+        const matchesType = typeFilter === "All" || branch.type === typeFilter;
 
-      const matchesStatus =
-        statusFilter === "All" || branch.status === statusFilter;
+        const matchesStatus =
+          statusFilter === "All" || branch.status === statusFilter;
 
-      return matchesSearch && matchesType && matchesStatus;
-    })
-    .sort((a, b) => {
-      const aNum = Number(a.branchId.replace(/\D/g, ""));
-      const bNum = Number(b.branchId.replace(/\D/g, ""));
-      return aNum - bNum;
-    });
-}, [branches, search, typeFilter, statusFilter]);
+        return matchesSearch && matchesType && matchesStatus;
+      })
+      .sort((a, b) => {
+        const aNum = Number(a.branchId.replace(/\D/g, ""));
+        const bNum = Number(b.branchId.replace(/\D/g, ""));
+        return aNum - bNum;
+      });
+  }, [branches, search, typeFilter, statusFilter]);
 
   // ============================================================
   // PAGINATION
@@ -174,12 +188,51 @@ const filteredBranches = useMemo(() => {
   // ============================================================
   // FORM INPUT
   // ============================================================
-
   function handleInputChange(field: keyof BranchFormData, value: string) {
     setFormData((previous) => ({
       ...previous,
       [field]: value,
     }));
+
+    if (field === "branchContact" || field === "contactNumber") {
+      if (value && !/^[6-9]\d{0,9}$/.test(value)) {
+        setErrors((prev) => ({
+          ...prev,
+          [field]: "Number must start with 6-9",
+        }));
+      } else {
+        setErrors((prev) => ({
+          ...prev,
+          [field]: "",
+        }));
+      }
+    }
+    if (field === "branchEmail" || field === "managerEmail") {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (value && !emailRegex.test(value)) {
+        setErrors((prev) => ({
+          ...prev,
+          [field]: "Please enter a valid email address",
+        }));
+      } else {
+        setErrors((prev) => ({
+          ...prev,
+          [field]: "",
+        }));
+      }
+    }
+    if (field === "ifscCode") {
+      const ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+      setErrors((prev) => ({
+        ...prev,
+        ifscCode:
+          value && !ifscRegex.test(value)
+            ? "IFSC must be 11 characters (e.g. SBIN0001234)"
+            : "",
+      }));
+    }
   }
 
   // ============================================================
@@ -189,13 +242,18 @@ const filteredBranches = useMemo(() => {
   function handleAddBranch() {
     setEditingBranch(null);
 
-    const nextNumber = branches.length + 1;
+    const maxBranchNumber = Math.max(
+      0,
+      ...branches.map((branch) => Number(branch.branchId.replace(/\D/g, ""))),
+    );
+
+    const nextNumber = maxBranchNumber + 1;
 
     setFormData({
       ...emptyForm,
-      type: "Sub Branch",
+      type: hasHeadOffice ? "Sub Branch" : "Head Office",
       branchId: `BRN-${String(nextNumber).padStart(4, "0")}`,
-      ifscCode: `BANK${String(nextNumber).padStart(5, "0")}`,
+      ifscCode: `BANK${String(nextNumber).padStart(7, "0")}`,
     });
 
     setShowModal(true);
@@ -260,23 +318,60 @@ const filteredBranches = useMemo(() => {
       alert("Future dates are not allowed");
       return;
     }
+    const ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+
+    if (!ifscRegex.test(formData.ifscCode)) {
+      setErrors((prev) => ({
+        ...prev,
+        ifscCode: "Please enter a valid IFSC Code",
+      }));
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(formData.branchContact)) {
+      setErrors((prev) => ({
+        ...prev,
+        branchContact: "Branch contact must be 10 digits and start with 6-9",
+      }));
+      return;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(formData.contactNumber)) {
+      setErrors((prev) => ({
+        ...prev,
+        contactNumber: "Manager contact must be 10 digits and start with 6-9",
+      }));
+      return;
+    }
     if (!formData.branchEmail.trim()) {
       alert("Branch Email is empty");
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.branchEmail)) {
-      alert("Please enter a valid Branch Email");
+    const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.com$/i;
+
+    if (!emailRegex.test(formData.branchEmail)) {
+      setErrors((prev) => ({
+        ...prev,
+        branchEmail: "Please enter a valid email address",
+      }));
       return;
     }
 
-    if (!formData.managerEmail.trim()) {
-      alert("Manager Email is empty");
+    if (!emailRegex.test(formData.managerEmail)) {
+      setErrors((prev) => ({
+        ...prev,
+        managerEmail: "Please enter a valid email address",
+      }));
       return;
     }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.managerEmail)) {
-      alert("Please enter a valid Manager Email");
+    if (
+      formData.type === "Head Office" &&
+      branches.some(
+        (branch) =>
+          branch.type === "Head Office" && branch.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Only one Head Office is allowed.");
       return;
     }
     // ============================================================
@@ -380,6 +475,34 @@ const filteredBranches = useMemo(() => {
       setSaving(false);
     }
   }
+
+  const handlePrintBranch = (branch: Branch) => {
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) return;
+
+    printWindow.document.write(`
+    <html>
+      <head>
+        <title>Branch Details</title>
+      </head>
+      <body>
+        <div id="print-root"></div>
+      </body>
+    </html>
+  `);
+
+    printWindow.document.close();
+
+    const root = createRoot(printWindow.document.getElementById("print-root")!);
+
+    root.render(<BranchSinglePrintReport branch={branch} />);
+
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 500);
+  };
   // ============================================================
   // PRINT ALL BRANCHS
   // ============================================================
@@ -1174,6 +1297,15 @@ const filteredBranches = useMemo(() => {
             <div className="flex justify-center gap-3 border-t border-[#293545] bg-[#0d121a] px-6 py-5">
               <button
                 type="button"
+                onClick={() => handlePrintBranch(viewingBranch)}
+                className="flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 font-semibold text-white hover:bg-green-700"
+              >
+                <Printer size={17} />
+                Print Branch
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   handleEditBranch(viewingBranch);
                   setViewingBranch(null);
@@ -1242,23 +1374,24 @@ const filteredBranches = useMemo(() => {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  {!editingBranch && (
-                    <div>
-                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
-                        Branch Type
-                      </label>
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                      Branch Type
+                    </label>
 
-                      <select
-                        value={formData.type}
-                        onChange={(event) =>
-                          handleInputChange("type", event.target.value)
-                        }
-                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
-                      >
-                        <option value="Sub Branch">Sub Branch</option>
-                      </select>
-                    </div>
-                  )}
+                    <select
+                      value={formData.type}
+                      onChange={(event) =>
+                        handleInputChange("type", event.target.value)
+                      }
+                      className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
+                    >
+                      {!hasHeadOffice && (
+                        <option value="Head Office">Head Office</option>
+                      )}
+                      <option value="Sub Branch">Sub Branch</option>
+                    </select>
+                  </div>
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1285,9 +1418,20 @@ const filteredBranches = useMemo(() => {
                       onChange={(event) =>
                         handleInputChange("bankName", event.target.value)
                       }
+                      onBlur={() =>
+                        setTouched((prev) => ({
+                          ...prev,
+                          bankName: true,
+                        }))
+                      }
                       placeholder="Bank Name"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {touched.bankName && !formData.bankName.trim() && (
+                      <p className="mt-1 text-xs text-red-400">
+                        Bank Name is required
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1303,9 +1447,14 @@ const filteredBranches = useMemo(() => {
                           event.target.value.toUpperCase(),
                         )
                       }
-                      placeholder="BANK00001"
+                      placeholder="BANK0000001"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 font-mono text-sm uppercase text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {errors.ifscCode && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.ifscCode}
+                      </p>
+                    )}
                   </div>
 
                   <div className="md:col-span-2">
@@ -1318,9 +1467,20 @@ const filteredBranches = useMemo(() => {
                       onChange={(event) =>
                         handleInputChange("location", event.target.value)
                       }
+                      onBlur={() =>
+                        setTouched((prev) => ({
+                          ...prev,
+                          location: true,
+                        }))
+                      }
                       placeholder="Enter Location"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {touched.location && !formData.location.trim() && (
+                      <p className="mt-1 text-xs text-red-400">
+                        Location is required
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1351,10 +1511,36 @@ const filteredBranches = useMemo(() => {
                           event.target.value.replace(/\D/g, ""),
                         )
                       }
+                      onBlur={() => {
+                        if (!formData.branchContact.trim()) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            branchContact: "Branch Contact Number is required",
+                          }));
+                        } else if (
+                          !/^[6-9]\d{9}$/.test(formData.branchContact)
+                        ) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            branchContact:
+                              "Branch Contact Number must be 10 digits and start with 6-9",
+                          }));
+                        } else {
+                          setErrors((prev) => ({
+                            ...prev,
+                            branchContact: "",
+                          }));
+                        }
+                      }}
                       placeholder="9089097123"
                       maxLength={10}
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {errors.branchContact && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.branchContact}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1368,9 +1554,34 @@ const filteredBranches = useMemo(() => {
                       onChange={(event) =>
                         handleInputChange("branchEmail", event.target.value)
                       }
+                      onBlur={() => {
+                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                        if (!formData.branchEmail.trim()) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            branchEmail: "Branch Email is required",
+                          }));
+                        } else if (!emailRegex.test(formData.branchEmail)) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            branchEmail: "Please enter a valid Branch Email",
+                          }));
+                        } else {
+                          setErrors((prev) => ({
+                            ...prev,
+                            branchEmail: "",
+                          }));
+                        }
+                      }}
                       placeholder="branch@gmail.com"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {errors.branchEmail && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.branchEmail}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1395,7 +1606,10 @@ const filteredBranches = useMemo(() => {
                     <input
                       type="text"
                       value={formData.operatingHours}
-                      placeholder="09:00 AM - 06:00 PM"
+                      onChange={(event) =>
+                        handleInputChange("operatingHours", event.target.value)
+                      }
+                      placeholder="10:00 AM - 05:00 PM"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                   </div>
@@ -1448,9 +1662,27 @@ const filteredBranches = useMemo(() => {
                       onChange={(event) =>
                         handleInputChange("managerName", event.target.value)
                       }
+                      onBlur={() => {
+                        if (!formData.managerName.trim()) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            managerName: "Manager Name is required",
+                          }));
+                        } else {
+                          setErrors((prev) => ({
+                            ...prev,
+                            managerName: "",
+                          }));
+                        }
+                      }}
                       placeholder="Manager Name"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {errors.managerName && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.managerName}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1464,9 +1696,34 @@ const filteredBranches = useMemo(() => {
                       onChange={(event) =>
                         handleInputChange("managerEmail", event.target.value)
                       }
+                      onBlur={() => {
+                        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+                        if (!formData.managerEmail.trim()) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            managerEmail: "Manager Email is required",
+                          }));
+                        } else if (!emailRegex.test(formData.managerEmail)) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            managerEmail: "Please enter a valid Manager Email",
+                          }));
+                        } else {
+                          setErrors((prev) => ({
+                            ...prev,
+                            managerEmail: "",
+                          }));
+                        }
+                      }}
                       placeholder="manager@gmail.com"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {errors.managerEmail && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.managerEmail}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1483,10 +1740,36 @@ const filteredBranches = useMemo(() => {
                           event.target.value.replace(/\D/g, ""),
                         )
                       }
+                      onBlur={() => {
+                        if (!formData.contactNumber.trim()) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            contactNumber: "Manager Contact Number is required",
+                          }));
+                        } else if (
+                          !/^[6-9]\d{9}$/.test(formData.contactNumber)
+                        ) {
+                          setErrors((prev) => ({
+                            ...prev,
+                            contactNumber:
+                              "Manager Contact Number must be 10 digits and start with 6-9",
+                          }));
+                        } else {
+                          setErrors((prev) => ({
+                            ...prev,
+                            contactNumber: "",
+                          }));
+                        }
+                      }}
                       placeholder="9089097123"
                       maxLength={10}
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
+                    {errors.contactNumber && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.contactNumber}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
