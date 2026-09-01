@@ -3,7 +3,7 @@
 import {
   requestAdminPasswordReset,
   resetAdminPassword,
-  verifyAdminPasswordResetOtp,
+  verifyAdminOtp,
 } from './customer/api/adminAuthApi'
 
 interface PasswordResetProps {
@@ -121,7 +121,7 @@ export default function PasswordResetScreen({
     }
 
     try {
-      const response = await verifyAdminPasswordResetOtp(email, otpCode)
+      const response = await verifyAdminOtp(email, otpCode)
       if (!response.verified) throw new Error(response.message || 'Invalid OTP')
       setStep('password')
     } catch (err) {

@@ -37,10 +37,17 @@ export function requestAdminPasswordReset(email: string): Promise<ForgotPassword
   })
 }
 
-export function verifyAdminPasswordResetOtp(email: string, otp: string): Promise<VerifyOtpResponse> {
+export function verifyAdminOtp(email: string, otp: string): Promise<VerifyOtpResponse> {
   return apiRequest<VerifyOtpResponse>('/api/auth/admin/verify-otp', {
     method: 'POST',
     body: { email, otp },
+  })
+}
+
+export function resendAdminSignupOtp(email: string): Promise<ForgotPasswordResponse> {
+  return apiRequest<ForgotPasswordResponse>('/api/auth/admin/signup/resend-otp', {
+    method: 'POST',
+    body: { email },
   })
 }
 

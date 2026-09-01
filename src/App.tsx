@@ -8,8 +8,8 @@ import Dashboard from './screens/Dashboard'
 import CustomerCreation from './screens/customer/CustomerCreation'
 import OnboardingRequests from './screens/customer/OnboardingRequests'
 import CustomerDetails from './screens/customer/CustomerDetails'
-import KYCScreen from './screens/KYC'
-import LoanProducts from './screens/LoanProducts'
+import KYCScreen from './screens/KYC-eKYC/KYC'
+import LoanProducts from './screens/loanProductMaster/LoanProducts'
 import LoanApplications from './screens/LoanApplications'
 import Approvals from './screens/Approvals'
 import Sanction from './screens/Sanction'
@@ -23,6 +23,7 @@ import Landing from './screens/Landing'
 import EnhancedAuth from './screens/EnhancedAuth'
 import PasswordResetScreen from './screens/PasswordResetScreen'
 import AdminSignup from './screens/AdminSignup'
+import type { AdminAuthResponse } from './screens/customer/api/adminAuthApi'
 
 import DocumentManagement from './screens/DocumentManagement'
 import AIUnderwriting from './screens/AIUnderwriting'
@@ -57,6 +58,7 @@ interface ScreenContentProps {
   onConsumePendingCustomerViewId: () => void
   onNavigateToCustomerCreation: () => void
   onViewCustomer: (id: string) => void
+  customerReturnScreen: Screen | 'dashboard'
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,6 +75,7 @@ function ScreenContent({
   onConsumePendingCustomerViewId,
   onNavigateToCustomerCreation,
   onViewCustomer,
+  customerReturnScreen,
 }: ScreenContentProps) {
   switch (screen) {
     // ─────────────────────────────────────────────
@@ -115,14 +118,16 @@ function ScreenContent({
           onConsumeInitialCustomerId={onConsumePendingCustomerViewId}
           onNavigateToCreation={onNavigateToCustomerCreation}
           onCreateApplicationFor={onStartNewApplication}
+          returnScreen={customerReturnScreen}
+          onNavigate={onNavigate}
         />
       )
 
     // ─────────────────────────────────────────────
-    // KYC & CKYC
+    // KYC & EKYC
     // ─────────────────────────────────────────────
 
-    case 'kyc-ckyc':
+    case 'kyc-ekyc':
       return <KYCScreen />
 
     // ─────────────────────────────────────────────
@@ -279,6 +284,12 @@ export default function App() {
   const [pendingCustomerViewId, setPendingCustomerViewId] =
     useState<string | null>(null)
 
+  // Screen the user was on right before opening a customer's profile, so
+  // Customer Details' Back button can return them there (e.g. Onboarding
+  // Requests) instead of only ever landing on Customer Details' own list.
+  const [customerReturnScreen, setCustomerReturnScreen] =
+    useState<Screen | 'dashboard'>('dashboard')
+
   // Mobile/tablet sidebar drawer
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -339,14 +350,14 @@ export default function App() {
   // LOGIN SUCCESS
   // ─────────────────────────────────────────────────────────────────────────────
 
-  function handleLoginSuccess() {
-    const mockSession: AuthSession = {
-      userId: 'USR001',
-      email: 'officer@bank.com',
-      name: 'John Doe',
-      role: 'Loan Officer',
-      branch: 'Mumbai Main',
-      accessToken: 'mock-token-' + Date.now(),
+  function handleLoginSuccess(account?: AdminAuthResponse) {
+    const session: AuthSession = {
+      userId: account?.id ?? 'USR001',
+      email: account?.email ?? 'officer@bank.com',
+      name: account ? 'Administrator' : 'John Doe',
+      role: account ? 'Admin' : 'Loan Officer',
+      branch: account ? 'Head Office' : 'Mumbai Main',
+      accessToken: account ? '' : 'mock-token-' + Date.now(),
       tokenType: 'Bearer',
       createdAt: new Date().toISOString(),
       expiresAt: new Date(
@@ -354,23 +365,23 @@ export default function App() {
       ).toISOString(),
       lastActivityAt: new Date().toISOString(),
       isEmailVerified: true,
-      isMfaVerified: true,
-      ipAddress: '192.168.1.1',
+      isMfaVerified: !account,
+      ipAddress: '',
       userAgent: navigator.userAgent,
     }
 
-    setSession(mockSession)
+    setSession(session)
 
     localStorage.setItem(
       'authSession',
-      JSON.stringify(mockSession),
+      JSON.stringify(session),
     )
 
     console.log('AUDIT: LOGIN_COMPLETE', {
-      userId: mockSession.userId,
-      email: mockSession.email,
+      userId: session.userId,
+      email: session.email,
       timestamp: new Date().toISOString(),
-      ipAddress: mockSession.ipAddress,
+      ipAddress: session.ipAddress,
     })
 
     setAuthState('dashboard')
@@ -457,6 +468,7 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   function handleViewCustomer(id: string) {
+    setCustomerReturnScreen(screen)
     setPendingCustomerViewId(id)
     setScreen('customer-details')
   }
@@ -641,6 +653,7 @@ export default function App() {
                 setScreen('customer-creation')
               }
               onViewCustomer={handleViewCustomer}
+              customerReturnScreen={customerReturnScreen}
             />
           </main>
         </div>
