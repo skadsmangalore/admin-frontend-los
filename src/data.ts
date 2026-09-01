@@ -434,21 +434,21 @@ export const branchMockData: Branch[] = [ {
     status: 'Active',
          operatingHours:'09:00 AM - 06:00 PM',              
     dateOpened:'03-06-2009'
-  },
-  {
-    id: 4,
-    type: 'Sub Branch',
-    branchId: 'Bnk-0004',
-    bankName: 'Bank Name',
-    ifscCode: 'BANK00004',
-    location: 'Bangalore',
-    branchContact:'9876543218',
-    branchEmail:'branch@gmail.com',
-    managerName: 'Manager4',
-    managerEmail: 'manager4@gmail.com',
-    contactNumber: '9089097126',
-    status: 'Inactive',
-    operatingHours:'09:00 AM - 06:00 PM',              
-    dateOpened:'03-06-2009'
-  }
+ }, 
+  // {
+  //   id: 4,
+  //   type: 'Sub Branch',
+  //   branchId: 'Bnk-0004',
+  //   bankName: 'Bank Name',
+  //   ifscCode: 'BANK00004',
+  //   location: 'Bangalore',
+  //   branchContact:'9876543218',
+  //   branchEmail:'branch@gmail.com',
+  //   managerName: 'Manager4',
+  //   managerEmail: 'manager4@gmail.com',
+  //   contactNumber: '9089097126',
+  //   status: 'Inactive',
+  //   operatingHours:'09:00 AM - 06:00 PM',              
+  //   dateOpened:'03-06-2009'
+  // }
 ]

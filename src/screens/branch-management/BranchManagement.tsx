@@ -13,7 +13,7 @@ import {
   Eye,
   Ban,
   CircleCheck,
-  Calendar,
+  CheckCircle2,
 } from "lucide-react";
 
 import {
@@ -24,7 +24,7 @@ import {
   deactivateBranch,
   activateBranch,
 } from "./branchApi";
-
+import { PieChart } from "react-minimal-pie-chart";
 import { createRoot } from "react-dom/client";
 import BranchPrintReport from "./BranchPrintReport";
 
@@ -63,7 +63,7 @@ export default function BranchManagement() {
 
   const [statusFilter, setStatusFilter] = useState<"All" | BranchStatus>("All");
 
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -79,6 +79,18 @@ export default function BranchManagement() {
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const today = new Date().toISOString().split("T")[0];
+
+  const totalBranches = branches.length;
+
+  const activeBranches = branches.filter(
+    (branch) => branch.status === "Active",
+  ).length;
+
+  const headOfficeCount = branches.filter(
+    (b) => b.type === "Head Office",
+  ).length;
+
+  const subBranchCount = branches.filter((b) => b.type === "Sub Branch").length;5
 
   // ============================================================
   // LOAD BRANCHES
@@ -108,11 +120,11 @@ export default function BranchManagement() {
   // ============================================================
   // FILTER
   // ============================================================
+const filteredBranches = useMemo(() => {
+  const searchValue = search.toLowerCase().trim();
 
-  const filteredBranches = useMemo(() => {
-    const searchValue = search.toLowerCase().trim();
-
-    return branches.filter((branch) => {
+  return branches
+    .filter((branch) => {
       const matchesSearch =
         searchValue === "" ||
         branch.branchId.toLowerCase().includes(searchValue) ||
@@ -123,14 +135,20 @@ export default function BranchManagement() {
         branch.managerEmail.toLowerCase().includes(searchValue) ||
         branch.contactNumber.includes(searchValue);
 
-      const matchesType = typeFilter === "All" || branch.type === typeFilter;
+      const matchesType =
+        typeFilter === "All" || branch.type === typeFilter;
 
       const matchesStatus =
         statusFilter === "All" || branch.status === statusFilter;
 
       return matchesSearch && matchesType && matchesStatus;
+    })
+    .sort((a, b) => {
+      const aNum = Number(a.branchId.replace(/\D/g, ""));
+      const bNum = Number(b.branchId.replace(/\D/g, ""));
+      return aNum - bNum;
     });
-  }, [branches, search, typeFilter, statusFilter]);
+}, [branches, search, typeFilter, statusFilter]);
 
   // ============================================================
   // PAGINATION
@@ -410,388 +428,484 @@ export default function BranchManagement() {
   };
 
   return (
-    <div className="min-h-full bg-[#08090d] p-4 text-white md:p-6">
+    <div className="min-h-full border border-[#161b22] bg-[#161b22] p-4 text-white md:p-6">
       {/* ======================================================
           PAGE HEADER
       ======================================================= */}
 
       <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-6 shadow-lg">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div>
+        <div className="flex items-center gap-3">
+          <div className=" flex items-center">
+            <Building2 size={28} className="text-indigo-500" />
+          </div>
+
+          <h1 className="text-lg font-semibold text-slate-200">
+            Branch Network Management{" "}
+            <span className="text-sm font-semibold">
+              - {activeBranches} active branches{" "}
+            </span>
+          </h1>
+        </div>
+      </div>
+
+      {/* Branch Cards */}
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 mb-5">
+        <div className="rounded-2xl border border-[#1d2733] bg-[#10141c] p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-indigo-500/20">
+          <div className="mb-2 flex items-center">
+            <Building2 size={28} className="text-indigo-500" />
+          </div>
+
+          <h3 className="text-center text-lg font-semibold text-slate-300">
+            Total Branches
+          </h3>
+
+          <div className="mt-6 text-center text-4xl text-white font-bold">
+            {totalBranches}
+          </div>
+
+          <p className="mt-4 text-center text-sm text-slate-400">
+            {branches.filter((b) => b.type === "Head Office").length} Head
+            Office, {branches.filter((b) => b.type === "Sub Branch").length} Sub
+            Branches
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-[#1d2733] bg-[#10141c] p-3 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:shadow-indigo-500/20">
+          <div className="mb-2 flex items-center">
+            <CheckCircle2 size={28} className="text-green-500" />
+          </div>
+
+          <h3 className="text-center text-lg font-semibold text-slate-300">
+            Active Branches
+          </h3>
+
+          <div className="mt-6 text-center text-4xl text-white font-bold text-slate-800">
+            {activeBranches}
+          </div>
+
+          <p className="mt-4 text-center text-sm text-slate-400">
+            {Math.round((activeBranches / Math.max(totalBranches, 1)) * 100)}%
+            Operational
+          </p>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-[#1d2733] bg-[#10141c] p-3 mb-5">
+        <h3 className="mb-3 pb-3 text-xl font-semibold border-b border-slate-600 text-slate-200">
+          Branch Types Distribution
+        </h3>
+
+        <div className="relative flex items-center justify-center h-[200px]">
+          {/* Left Label */}
+          <div className="absolute left-50 text-base text-[#10b981] font-medium">
+            Sub Branches: {Math.round((subBranchCount / totalBranches) * 100)}%
+          </div>
+
+          {/* Chart */}
+          <div className="w-[150px]">
+            <PieChart
+              data={[
+                {
+                  title: "Head Office",
+                  value: headOfficeCount,
+                  color: "#6366f1",
+                },
+                {
+                  title: "Sub Branches",
+                  value: subBranchCount,
+                  color: "#10b981",
+                },
+              ]}
+              lineWidth={100}
+            />
+          </div>
+
+          {/* Right Label */}
+          <div className="absolute top-25 right-55 text-base text-[#6366f1] font-medium">
+            Head Office: {Math.round((headOfficeCount / totalBranches) * 100)}%
+          </div>
+        </div>
+      </div>
+
+      {/* Branch Management Information */}
+      <div className="rounded-2xl border border-[#1d2733] bg-[#10141c] p-5">
+        <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#161b22] p-6 shadow-lg">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3">
+              <div className=" flex items-center">
+                <Building2 size={28} className="text-indigo-500" />
+              </div>
+
               <h1 className="text-xl font-bold text-white">
                 Branch Management
               </h1>
+            </div>
 
-              <p className="mt-1 text-sm text-[#71839a]">
-                Manage bank branches and branch details
-              </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleAddBranch}
+                className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#667eea] to-[#764ba2] px-2 py-1.5 font-semibold text-white shadow-lg transition hover:opacity-90"
+              >
+                <Plus size={19} />
+                Add New Branch
+              </button>
+
+              <button
+                type="button"
+                onClick={handlePrintAll}
+                className="flex items-center gap-2 rounded-lg bg-[#a7e8c9] px-2 py-1.5 font-medium text-[#245c47] transition hover:bg-[#91dfba]"
+              >
+                <Printer size={16} />
+                Print All Branches
+              </button>
             </div>
           </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={handleAddBranch}
-              className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#667eea] to-[#764ba2] px-2 py-1.5 font-semibold text-white shadow-lg transition hover:opacity-90"
-            >
-              <Plus size={19} />
-              Add New Branch
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrintAll}
-              className="flex items-center gap-2 rounded-lg bg-[#a7e8c9] px-2 py-1.5 font-medium text-[#245c47] transition hover:bg-[#91dfba]"
-            >
-              <Printer size={16} />
-              Print All Branches
-            </button>
-          </div>
         </div>
-      </div>
 
-      {/* 
+        {/* 
           SEARCH + FILTERS
       */}
 
-      <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-3 shadow-lg">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr_1fr]">
-          <div className="relative">
-            <Search
-              size={20}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#71839a]"
-            />
+        <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#161b22] p-3 shadow-lg">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr_1fr]">
+            <div className="relative">
+              <Search
+                size={20}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-[#71839a]"
+              />
 
-            <input
-              type="text"
-              value={search}
+              <input
+                type="text"
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search by ID, name, IFSC, manager, location..."
+                className="h-10 w-full rounded-xl border border-[#293545] bg-[#0b1017] pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-[#536579] focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
+              />
+            </div>
+
+            <select
+              value={typeFilter}
               onChange={(event) => {
-                setSearch(event.target.value);
+                setTypeFilter(event.target.value as "All" | BranchType);
+
                 setCurrentPage(1);
               }}
-              placeholder="Search by ID, name, IFSC, manager, location..."
-              className="h-10 w-full rounded-xl border border-[#293545] bg-[#0b1017] pl-12 pr-4 text-sm text-white outline-none transition placeholder:text-[#536579] focus:border-[#667eea] focus:ring-1 focus:ring-[#667eea]"
-            />
+              className="h-10 rounded-xl border border-[#293545] bg-[#0b1017] px-4 text-sm text-white outline-none focus:border-[#667eea]"
+            >
+              <option value="All">All Types</option>
+
+              <option value="Head Office">Head Office</option>
+
+              <option value="Sub Branch">Sub Branch</option>
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as "All" | BranchStatus);
+
+                setCurrentPage(1);
+              }}
+              className="h-10 rounded-xl border border-[#293545] bg-[#0b1017] px-4 text-sm text-white outline-none focus:border-[#667eea]"
+            >
+              <option value="All">All Status</option>
+
+              <option value="Active">Active</option>
+
+              <option value="Inactive">Inactive</option>
+            </select>
           </div>
 
-          <select
-            value={typeFilter}
-            onChange={(event) => {
-              setTypeFilter(event.target.value as "All" | BranchType);
+          <div className="mt-4 flex items-center gap-3">
+            <select
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
 
-              setCurrentPage(1);
-            }}
-            className="h-10 rounded-xl border border-[#293545] bg-[#0b1017] px-4 text-sm text-white outline-none focus:border-[#667eea]"
-          >
-            <option value="All">All Types</option>
-
-            <option value="Head Office">Head Office</option>
-
-            <option value="Sub Branch">Sub Branch</option>
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value as "All" | BranchStatus);
-
-              setCurrentPage(1);
-            }}
-            className="h-10 rounded-xl border border-[#293545] bg-[#0b1017] px-4 text-sm text-white outline-none focus:border-[#667eea]"
-          >
-            <option value="All">All Status</option>
-
-            <option value="Active">Active</option>
-
-            <option value="Inactive">Inactive</option>
-          </select>
+                setCurrentPage(1);
+              }}
+              className="h-10 w-32 rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+            </select>
+          </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-3">
-          <select
-            value={pageSize}
-            onChange={(event) => {
-              setPageSize(Number(event.target.value));
-
-              setCurrentPage(1);
-            }}
-            className="h-10 w-32 rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
-          >
-            <option value={5}>5</option>
-            <option value={10}>10</option>
-            <option value={20}>20</option>
-            <option value={50}>50</option>
-          </select>
-        </div>
-      </div>
-
-      {/* ======================================================
+        {/* ======================================================
           TABLE
       ======================================================= */}
 
-      <div className="overflow-hidden rounded-2xl border border-[#1d2733] bg-[#10141c] shadow-lg">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1350px] border-collapse">
-            <thead>
-              <tr className="border-b border-[#293545] bg-[#151c27] text-left">
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Type
-                </th>
+        <div className="overflow-hidden rounded-2xl border border-[#1d2733] bg-[##161b22] shadow-lg">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1350px] border-collapse">
+              <thead>
+                <tr className="border-b border-[#293545] bg-[#151c27] text-left">
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Type
+                  </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Branch ID
-                </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Branch ID
+                  </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Bank Name
-                </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Bank Name
+                  </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  IFSC Code
-                </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    IFSC Code
+                  </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Location
-                </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Location
+                  </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Manager Name
-                </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Manager Name
+                  </th>
 
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Contact Number
-                </th>
-                <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Status
-                </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Contact Number
+                  </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Status
+                  </th>
 
-                <th className="px-8 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="px-4 py-10 text-center text-xs text-[#71839a]"
-                  >
-                    Loading branches...
-                  </td>
+                  <th className="px-8 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Actions
+                  </th>
                 </tr>
-              ) : error ? (
-                /* ERROR */
+              </thead>
 
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="px-4 py-10 text-center text-xs text-red-400"
-                  >
-                    {error}
-                  </td>
-                </tr>
-              ) : paginatedBranches.length === 0 ? (
-                /* EMPTY */
-
-                <tr>
-                  <td
-                    colSpan={9}
-                    className="px-4 py-8 text-center text-xs text-[#71839a]"
-                  >
-                    No branches found.
-                  </td>
-                </tr>
-              ) : (
-                paginatedBranches.map((branch) => (
-                  <tr
-                    key={branch.id}
-                    className="border-b border-[#1d2733] transition hover:bg-[#151c27]"
-                  >
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold ${
-                          branch.type === "Head Office"
-                            ? "border-yellow-700/40 bg-yellow-500/10 text-yellow-400"
-                            : branch.type === "Sub Branch"
-                              ? "border-blue-700/40 bg-blue-500/10 text-blue-400"
-                              : "border-[#334155] bg-[#1b2531] text-[#a9b7c7]"
-                        }`}
-                      >
-                        {branch.type === "Head Office" && "♛ "}
-
-                        {branch.type}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <span className="text-xs font-bold text-white">
-                        {branch.branchId}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <Building2
-                          size={14}
-                          className="shrink-0 text-[#6d8cff]"
-                        />
-
-                        <span className="text-xs font-semibold text-[#d9e2ec]">
-                          {branch.bankName}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <span className="rounded-md border border-[#34416a] bg-[#171d35] px-2 py-1 font-mono text-[10px] text-[#8ea5ff]">
-                        {branch.ifscCode}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 text-xs text-[#b7c4d2]">
-                        <MapPin size={14} className="text-[#71839a]" />
-
-                        {branch.location}
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <div>
-                        <p className="text-xs font-semibold text-[#d9e2ec]">
-                          {branch.managerName}
-                        </p>
-
-                        <p className="mt-0.5 text-[10px] text-[#71839a]">
-                          {branch.managerEmail}
-                        </p>
-                      </div>
-                    </td>
-
-                    <td className="px-4 py-3 text-xs text-[#b7c4d2]">
-                      {branch.contactNumber}
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold ${
-                          branch.status === "Active"
-                            ? "border-green-700/40 bg-green-500/10 text-green-400"
-                            : "border-red-700/40 bg-red-500/10 text-red-400"
-                        }`}
-                      >
-                        <span
-                          className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
-                            branch.status === "Active"
-                              ? "bg-green-400"
-                              : "bg-red-400"
-                          }`}
-                        />
-
-                        {branch.status}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleViewBranch(branch)}
-                          title="View Full Details"
-                          className="rounded-md border border-blue-800/40 bg-blue-500/10 p-1.5 text-blue-400 transition hover:bg-blue-500/20"
-                        >
-                          <Eye size={14} />
-                        </button>
-
-                        {branch.type !== "Head Office" && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteBranch(branch.id)}
-                            disabled={deletingId === branch.id}
-                            title="Delete branch"
-                            className="rounded-md border border-red-800/40 bg-red-500/10 p-1.5 text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                        {branch.type !== "Head Office" && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBranchStatus(branch)}
-                            title={
-                              branch.status === "Active"
-                                ? "Deactivate branch"
-                                : "Activate branch"
-                            }
-                            className={
-                              branch.status === "Active"
-                                ? "rounded-md border border-orange-800/40 bg-orange-500/10 p-1.5 text-orange-400 transition hover:bg-orange-500/20"
-                                : "rounded-md border border-green-800/40 bg-green-500/10 p-1.5 text-green-400 transition hover:bg-green-500/20"
-                            }
-                          >
-                            {branch.status === "Active" ? (
-                              <Ban size={15} />
-                            ) : (
-                              <CircleCheck size={15} />
-                            )}
-                          </button>
-                        )}
-                      </div>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-10 text-center text-xs text-[#71839a]"
+                    >
+                      Loading branches...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : error ? (
+                  /* ERROR */
 
-        {/* ====================================================
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-10 text-center text-xs text-red-400"
+                    >
+                      {error}
+                    </td>
+                  </tr>
+                ) : paginatedBranches.length === 0 ? (
+                  /* EMPTY */
+
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-4 py-8 text-center text-xs text-[#71839a]"
+                    >
+                      No branches found.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedBranches.map((branch) => (
+                    <tr
+                      key={branch.id}
+                      className="border-b border-[#1d2733] transition hover:bg-[#151c27]"
+                    >
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold ${
+                            branch.type === "Head Office"
+                              ? "border-yellow-700/40 bg-yellow-500/10 text-yellow-400"
+                              : branch.type === "Sub Branch"
+                                ? "border-blue-700/40 bg-blue-500/10 text-blue-400"
+                                : "border-[#334155] bg-[#1b2531] text-[#a9b7c7]"
+                          }`}
+                        >
+                          {branch.type === "Head Office" && "♛ "}
+
+                          {branch.type}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <span className="text-xs font-bold text-white">
+                          {branch.branchId}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <Building2
+                            size={14}
+                            className="shrink-0 text-[#6d8cff]"
+                          />
+
+                          <span className="text-xs font-semibold text-[#d9e2ec]">
+                            {branch.bankName}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <span className="rounded-md border border-[#34416a] bg-[#171d35] px-2 py-1 font-mono text-[10px] text-[#8ea5ff]">
+                          {branch.ifscCode}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5 text-xs text-[#b7c4d2]">
+                          <MapPin size={14} className="text-[#71839a]" />
+
+                          {branch.location}
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <div>
+                          <p className="text-xs font-semibold text-[#d9e2ec]">
+                            {branch.managerName}
+                          </p>
+
+                          <p className="mt-0.5 text-[10px] text-[#71839a]">
+                            {branch.managerEmail}
+                          </p>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3 text-xs text-[#b7c4d2]">
+                        {branch.contactNumber}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold ${
+                            branch.status === "Active"
+                              ? "border-green-700/40 bg-green-500/10 text-green-400"
+                              : "border-red-700/40 bg-red-500/10 text-red-400"
+                          }`}
+                        >
+                          <span
+                            className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
+                              branch.status === "Active"
+                                ? "bg-green-400"
+                                : "bg-red-400"
+                            }`}
+                          />
+
+                          {branch.status}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleViewBranch(branch)}
+                            title="View Full Details"
+                            className="rounded-md border border-blue-800/40 bg-blue-500/10 p-1.5 text-blue-400 transition hover:bg-blue-500/20"
+                          >
+                            <Eye size={14} />
+                          </button>
+
+                          {branch.type !== "Head Office" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBranch(branch.id)}
+                              disabled={deletingId === branch.id}
+                              title="Delete branch"
+                              className="rounded-md border border-red-800/40 bg-red-500/10 p-1.5 text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                          {branch.type !== "Head Office" && (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBranchStatus(branch)}
+                              title={
+                                branch.status === "Active"
+                                  ? "Deactivate branch"
+                                  : "Activate branch"
+                              }
+                              className={
+                                branch.status === "Active"
+                                  ? "rounded-md border border-orange-800/40 bg-orange-500/10 p-1.5 text-orange-400 transition hover:bg-orange-500/20"
+                                  : "rounded-md border border-green-800/40 bg-green-500/10 p-1.5 text-green-400 transition hover:bg-green-500/20"
+                              }
+                            >
+                              {branch.status === "Active" ? (
+                                <Ban size={15} />
+                              ) : (
+                                <CircleCheck size={15} />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* ====================================================
             PAGINATION
         ===================================================== */}
 
-        <div className="flex flex-col gap-4 border-t border-[#1d2733] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-[#71839a]">
-            Showing{" "}
-            <span className="font-semibold text-[#b7c4d2]">{startIndex}</span>{" "}
-            to <span className="font-semibold text-[#b7c4d2]">{endIndex}</span>{" "}
-            of{" "}
-            <span className="font-semibold text-[#b7c4d2]">
-              {filteredBranches.length}
-            </span>{" "}
-            branches
-          </p>
+          <div className="flex flex-col gap-4 border-t border-[#1d2733] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-[#71839a]">
+              Showing{" "}
+              <span className="font-semibold text-[#b7c4d2]">{startIndex}</span>{" "}
+              to{" "}
+              <span className="font-semibold text-[#b7c4d2]">{endIndex}</span>{" "}
+              of{" "}
+              <span className="font-semibold text-[#b7c4d2]">
+                {filteredBranches.length}
+              </span>{" "}
+              branches
+            </p>
 
-          <div className="flex items-center gap-2">
-            {/* PREVIOUS */}
+            <div className="flex items-center gap-2">
+              {/* PREVIOUS */}
 
-            <button
-              type="button"
-              disabled={safeCurrentPage === 1}
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              className="rounded-lg border border-[#293545] bg-[#0d121a] p-2 text-[#9cafc3] transition hover:bg-[#1a2330] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronLeft size={18} />
-            </button>
+              <button
+                type="button"
+                disabled={safeCurrentPage === 1}
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                className="rounded-lg border border-[#293545] bg-[#0d121a] p-2 text-[#9cafc3] transition hover:bg-[#1a2330] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={18} />
+              </button>
 
-            <span className="px-3 text-sm font-medium text-[#b7c4d2]">
-              Page {safeCurrentPage} of {totalPages}
-            </span>
+              <span className="px-3 text-sm font-medium text-[#b7c4d2]">
+                Page {safeCurrentPage} of {totalPages}
+              </span>
 
-            {/* NEXT */}
+              {/* NEXT */}
 
-            <button
-              type="button"
-              disabled={safeCurrentPage === totalPages}
-              onClick={() =>
-                setCurrentPage((page) => Math.min(totalPages, page + 1))
-              }
-              className="rounded-lg border border-[#293545] bg-[#0d121a] p-2 text-[#9cafc3] transition hover:bg-[#1a2330] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <ChevronRight size={18} />
-            </button>
+              <button
+                type="button"
+                disabled={safeCurrentPage === totalPages}
+                onClick={() =>
+                  setCurrentPage((page) => Math.min(totalPages, page + 1))
+                }
+                className="rounded-lg border border-[#293545] bg-[#0d121a] p-2 text-[#9cafc3] transition hover:bg-[#1a2330] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1281,7 +1395,6 @@ export default function BranchManagement() {
                     <input
                       type="text"
                       value={formData.operatingHours}
-                     
                       placeholder="09:00 AM - 06:00 PM"
                       className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
