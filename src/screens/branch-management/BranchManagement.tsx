@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Printer,
   Eye,
+  EyeOff,
   Ban,
   CircleCheck,
   CheckCircle2,
@@ -46,10 +47,56 @@ const emptyForm: BranchFormData = {
   branchEmail: "",
   managerName: "",
   managerEmail: "",
+  managerPassword: "",
   contactNumber: "",
   operatingHours: "10:00 AM - 05:00 PM",
   dateOpened: "",
+
+  fullAddress: "",
+  city: "",
+  state: "",
+  pincode: "",
+  country: "India",
 };
+
+const indianStates = [
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chhattisgarh",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+  "Andaman and Nicobar Islands",
+  "Chandigarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Jammu and Kashmir",
+  "Ladakh",
+  "Lakshadweep",
+  "Puducherry",
+];
 
 export default function BranchManagement() {
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -81,6 +128,7 @@ export default function BranchManagement() {
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const today = new Date().toISOString().split("T")[0];
+  const [showPassword, setShowPassword] = useState(false);
 
   const totalBranches = branches.length;
 
@@ -101,12 +149,18 @@ export default function BranchManagement() {
     branchEmail: "",
     managerName: "",
     managerEmail: "",
+    managerPassword: "",
     contactNumber: "",
     ifscCode: "",
     location: "",
+    fullAddress: "",
+    city: "",
+    state: "",
+    pincode: "",
   });
 
   const ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+  const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[@#$%&*!]).{8,}$/;
   // ============================================================
   // LOAD BRANCHES
   // ============================================================
@@ -233,6 +287,21 @@ export default function BranchManagement() {
             : "",
       }));
     }
+    if (field === "managerPassword") {
+      const hasUpper = /[A-Z]/.test(value);
+      const hasNumber = /\d/.test(value);
+      const hasSpecial = /[@#$%&*!]/.test(value);
+      let message = "";
+      if (value.length > 0) {
+        if (value.length < 8 || !hasUpper || !hasNumber || !hasSpecial) {
+          message = `Password must include 8 characters (${value.length}/8 entered), 1 uppercase letter (A-Z), 1 number (1-9), 1 special character (@#$%&*!)`;
+        }
+      }
+      setErrors((prev) => ({
+        ...prev,
+        managerPassword: message,
+      }));
+    }
   }
 
   // ============================================================
@@ -286,9 +355,16 @@ export default function BranchManagement() {
       managerName: branch.managerName,
       managerEmail: branch.managerEmail,
       contactNumber: branch.contactNumber,
+      managerPassword: branch.managerPassword,
 
       operatingHours: branch.operatingHours,
       dateOpened: branch.dateOpened,
+
+      fullAddress: branch.fullAddress,
+      city: branch.city,
+      state: branch.state,
+      pincode: branch.pincode,
+      country: "India",
     });
 
     setShowModal(true);
@@ -304,10 +380,33 @@ export default function BranchManagement() {
     setShowModal(false);
     setEditingBranch(null);
     setFormData(emptyForm);
+
+    setErrors({
+      branchContact: "",
+      branchEmail: "",
+      managerName: "",
+      managerEmail: "",
+      managerPassword: "",
+      contactNumber: "",
+      ifscCode: "",
+      location: "",
+      fullAddress: "",
+      city: "",
+      state: "",
+      pincode: "",
+    });
+
+    setTouched({});
+    // setShowPassword(false);
   }
 
   async function handleSaveBranch() {
     console.log("FORM DATA:", formData);
+    const cleanedFormData = {
+      ...formData,
+      bankName: formData.bankName.trim(),
+      location: formData.location.trim(),
+    };
 
     const selectedDate = new Date(formData.dateOpened);
     const today = new Date();
@@ -374,6 +473,138 @@ export default function BranchManagement() {
       alert("Only one Head Office is allowed.");
       return;
     }
+    if (
+      branches.some(
+        (b) =>
+          b.branchId.toLowerCase() === formData.branchId.toLowerCase() &&
+          b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Branch ID already exists");
+      return;
+    }
+
+    if (
+      branches.some(
+        (b) =>
+          b.ifscCode.toLowerCase() === formData.ifscCode.toLowerCase() &&
+          b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("IFSC Code already exists");
+      return;
+    }
+
+    if (
+      branches.some(
+        (b) =>
+          b.branchEmail.toLowerCase() === formData.branchEmail.toLowerCase() &&
+          b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Branch Email already exists");
+      return;
+    }
+
+    if (
+      branches.some(
+        (b) =>
+          b.managerEmail.toLowerCase() ===
+            formData.managerEmail.toLowerCase() && b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Manager Email already exists");
+      return;
+    }
+
+    if (
+      branches.some(
+        (b) =>
+          b.branchContact === formData.branchContact &&
+          b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Branch Contact Number already exists");
+      return;
+    }
+
+    if (
+      branches.some(
+        (b) =>
+          b.contactNumber === formData.contactNumber &&
+          b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Manager Contact Number already exists");
+      return;
+    }
+    if (!cleanedFormData.bankName) {
+      alert("Bank Name is required");
+      return;
+    }
+
+    if (!cleanedFormData.location) {
+      alert("Location is required");
+      return;
+    }
+    if (!formData.operatingHours.trim()) {
+      alert("Operating Hours is required");
+      return;
+    }
+    if (!formData.fullAddress.trim()) {
+      setErrors((prev) => ({
+        ...prev,
+        fullAddress: "Full Address is required",
+      }));
+      return;
+    }
+
+    if (!formData.city.trim()) {
+      setErrors((prev) => ({
+        ...prev,
+        city: "City is required",
+      }));
+      return;
+    }
+
+    if (!formData.state) {
+      setErrors((prev) => ({
+        ...prev,
+        state: "State is required",
+      }));
+      return;
+    }
+
+    if (!/^\d{6}$/.test(formData.pincode)) {
+      setErrors((prev) => ({
+        ...prev,
+        pincode: "Pincode must be 6 digits",
+      }));
+      return;
+    }
+    if (!formData.managerPassword.trim()) {
+      setErrors((prev) => ({
+        ...prev,
+        managerPassword: "Manager Password is required",
+      }));
+      return;
+    }
+    if (!passwordRegex.test(formData.managerPassword)) {
+      setErrors((prev) => ({
+        ...prev,
+        managerPassword:
+          "Password must contain 8 characters, 1 uppercase, 1 number and 1 special character",
+      }));
+      return;
+    }
+    if (!editingBranch && !passwordRegex.test(formData.managerPassword)) {
+      setErrors((prev) => ({
+        ...prev,
+        managerPassword: "Please enter a valid password",
+      }));
+      return;
+    }
+
     // ============================================================
     // SAVE / UPDATE
     // ============================================================
@@ -383,7 +614,10 @@ export default function BranchManagement() {
 
       // EDIT EXISTING BRANCH
       if (editingBranch) {
-        const updatedBranch = await updateBranch(editingBranch.id, formData);
+        const updatedBranch = await updateBranch(
+          editingBranch.id,
+          cleanedFormData,
+        );
 
         setBranches((previous) =>
           previous.map((branch) =>
@@ -396,7 +630,7 @@ export default function BranchManagement() {
 
       // CREATE NEW BRANCH
       else {
-        const newBranch = await createBranch(formData);
+        const newBranch = await createBranch(cleanedFormData);
 
         setBranches((previous) => [newBranch, ...previous]);
 
@@ -1083,7 +1317,7 @@ export default function BranchManagement() {
                 <div className="flex flex-col gap-6 md:flex-row md:items-center">
                   {/* ICON */}
 
-                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#667eea] to-[#764ba2] shadow-lg">
+                  <div className="flex h-22 w-22 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#667eea] to-[#764ba2] shadow-lg">
                     <Building2 size={42} className="text-white" />
                   </div>
 
@@ -1485,6 +1719,131 @@ export default function BranchManagement() {
                 </div>
               </div>
 
+              <div className="md:col-span-2 rounded-xl border border-[#293545] bg-[#0d121a] p-5">
+                <h3 className="mb-4 border-b border-[#293545] pb-2 text-base font-bold text-[#8ea5ff]">
+                  Address Details
+                </h3>
+
+                <div className="grid grid-cols-1 gap-5">
+                  {/* Full Address */}
+
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                      Full Address
+                    </label>
+
+                    <textarea
+                      rows={3}
+                      value={formData.fullAddress}
+                      onChange={(e) =>
+                        handleInputChange("fullAddress", e.target.value)
+                      }
+                      placeholder="Enter complete address"
+                      className="w-full rounded-lg border border-[#293545] bg-[#0b1017] p-3 text-sm text-white outline-none"
+                    />
+
+                    {errors.fullAddress && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.fullAddress}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* City + State */}
+
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        City
+                      </label>
+
+                      <input
+                        value={formData.city}
+                        onChange={(e) =>
+                          handleInputChange("city", e.target.value)
+                        }
+                        placeholder="City"
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
+                      />
+
+                      {errors.city && (
+                        <p className="mt-1 text-xs text-red-400">
+                          {errors.city}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        State
+                      </label>
+
+                      <select
+                        value={formData.state}
+                        onChange={(e) =>
+                          handleInputChange("state", e.target.value)
+                        }
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
+                      >
+                        <option value="">Select State</option>
+                        {indianStates.map((state) => (
+                          <option key={state} value={state}>
+                            {state}
+                          </option>
+                        ))}
+                      </select>
+
+                      {errors.state && (
+                        <p className="mt-1 text-xs text-red-400">
+                          {errors.state}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Pincode + Country */}
+
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        Pincode
+                      </label>
+
+                      <input
+                        maxLength={6}
+                        value={formData.pincode}
+                        onChange={(e) =>
+                          handleInputChange(
+                            "pincode",
+                            e.target.value.replace(/\D/g, ""),
+                          )
+                        }
+                        placeholder="500001"
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
+                      />
+
+                      {errors.pincode && (
+                        <p className="mt-1 text-xs text-red-400">
+                          {errors.pincode}
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        Country
+                      </label>
+
+                      <input
+                        value={formData.country}
+                        readOnly
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#1a2330] px-3 text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="rounded-xl border border-[#293545] bg-[#0d121a] p-5">
                 <div className="mb-5 border-b border-[#293545] pb-3">
                   <h3 className="text-base font-bold text-[#8ea5ff]">
@@ -1768,6 +2127,70 @@ export default function BranchManagement() {
                     {errors.contactNumber && (
                       <p className="mt-1 text-xs text-red-400">
                         {errors.contactNumber}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                      Manager Password
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={formData.managerPassword}
+                        onChange={(e) =>
+                          handleInputChange("managerPassword", e.target.value)
+                        }
+                        onBlur={() => {
+                          if (!formData.managerPassword.trim()) {
+                            setErrors((prev) => ({
+                              ...prev,
+                              managerPassword: "Manager Password is required",
+                            }));
+                          } else if (
+                            !passwordRegex.test(formData.managerPassword)
+                          ) {
+                            setErrors((prev) => ({
+                              ...prev,
+                              managerPassword:
+                                "Password must contain 8 characters, 1 uppercase, 1 number and 1 special character",
+                            }));
+                          } else {
+                            setErrors((prev) => ({
+                              ...prev,
+                              managerPassword: "",
+                            }));
+                          }
+                        }}
+                        placeholder="Enter Password"
+                        className={`h-12 w-full rounded-lg border bg-[#0b1017] px-3 pr-10 text-sm text-white outline-none placeholder:text-[#536579]
+        ${
+          errors.managerPassword
+            ? "border-red-500"
+            : "border-[#293545] focus:border-[#667eea]"
+        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#71839a] hover:text-white"
+                      >
+                        {showPassword ? (
+                          <EyeOff size={18} />
+                        ) : (
+                          <Eye size={18} />
+                        )}
+                      </button>
+                    </div>
+                    {editingBranch && (
+                      <p className="mt-1 text-xs text-[#71839a]">
+                        If manager email changes, a new temporary password will
+                        be sent to that email.
+                      </p>
+                    )}
+                    {errors.managerPassword && (
+                      <p className="mt-1 text-xs text-red-400">
+                        {errors.managerPassword}
                       </p>
                     )}
                   </div>

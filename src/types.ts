@@ -587,10 +587,16 @@ export interface Branch {
   branchEmail: string;
   managerName: string;
   managerEmail: string;
+    managerPassword:string;
   contactNumber: string;
   operatingHours: string;
   dateOpened: string;
   status: BranchStatus;
+   fullAddress: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
 }
 
 export interface BranchFormData {
@@ -603,7 +609,13 @@ export interface BranchFormData {
   branchEmail: string;
   managerName: string;
   managerEmail: string;
+  managerPassword:string;
   contactNumber: string;
   operatingHours: string;
   dateOpened: string;
+   fullAddress: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
 }
