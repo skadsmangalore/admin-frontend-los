@@ -30,7 +30,7 @@ export function createBranch(data: BranchFormData): Promise<Branch> {
 /** Updates an existing database branch. */
 export function updateBranch(
   id: number,
-  data: BranchFormData,
+  data: Partial<BranchFormData>,
 ): Promise<Branch> {
   return apiRequest<Branch>(`${BRANCHES_PATH}/${id}`, {
     method: "PATCH",

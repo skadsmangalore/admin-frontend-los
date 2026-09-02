@@ -128,6 +128,7 @@ export default function BranchManagement() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const today = new Date().toISOString().split("T")[0];
   const [showPassword, setShowPassword] = useState(false);
+  const [originalManagerEmail, setOriginalManagerEmail] = useState("");
 
   const totalBranches = branches.length;
 
@@ -359,7 +360,7 @@ export default function BranchManagement() {
       managerName: branch.managerName,
       managerEmail: branch.managerEmail,
       contactNumber: branch.contactNumber,
-      managerPassword: branch.managerPassword || "",
+      managerPassword: "",
 
       operatingHours: branch.operatingHours,
       dateOpened: branch.dateOpened,
@@ -372,6 +373,7 @@ export default function BranchManagement() {
     });
 
     setShowModal(true);
+    setOriginalManagerEmail(branch.managerEmail);
   }
 
   // ============================================================
@@ -586,20 +588,23 @@ export default function BranchManagement() {
       }));
       return;
     }
-    if (!formData.managerPassword.trim()) {
-      setErrors((prev) => ({
-        ...prev,
-        managerPassword: "Manager Password is required",
-      }));
-      return;
-    }
-    if (!passwordRegex.test(formData.managerPassword)) {
-      setErrors((prev) => ({
-        ...prev,
-        managerPassword:
-          "Password must contain 8 characters, 1 uppercase, 1 number and 1 special character",
-      }));
-      return;
+    if (!editingBranch) {
+      if (!formData.managerPassword.trim()) {
+        setErrors((prev) => ({
+          ...prev,
+          managerPassword: "Manager Password is required",
+        }));
+        return;
+      }
+
+      if (!passwordRegex.test(formData.managerPassword)) {
+        setErrors((prev) => ({
+          ...prev,
+          managerPassword:
+            "Password must contain 8 characters, 1 uppercase, 1 number and 1 special character",
+        }));
+        return;
+      }
     }
     if (!editingBranch && !passwordRegex.test(formData.managerPassword)) {
       setErrors((prev) => ({
@@ -618,18 +623,21 @@ export default function BranchManagement() {
 
       // EDIT EXISTING BRANCH
       if (editingBranch) {
-        const updatedBranch = await updateBranch(
-          editingBranch.id,
-          cleanedFormData,
+        const { managerPassword, ...updateData } = cleanedFormData;
+
+        const updatedBranch = await updateBranch(editingBranch.id, updateData);
+
+        setBranches((prev) =>
+          prev.map((b) => (b.id === updatedBranch.id ? updatedBranch : b)),
         );
 
-        setBranches((previous) =>
-          previous.map((branch) =>
-            branch.id === updatedBranch.id ? updatedBranch : branch,
-          ),
-        );
+        const emailChanged = originalManagerEmail !== formData.managerEmail;
 
-        alert("Branch updated successfully");
+        alert(
+          emailChanged
+            ? "Branch updated successfully. A temporary password has been sent to the new manager email."
+            : "Branch updated successfully.",
+        );
       }
 
       // CREATE NEW BRANCH
@@ -2244,11 +2252,11 @@ export default function BranchManagement() {
                         }
                         className={`h-12 w-full rounded-lg border bg-[#0b1017] px-3 pr-10 text-sm text-white outline-none
                           ${
-                             editingBranch
-                             ? "cursor-not-allowed border-[#293545] opacity-70"
-                             : errors.managerPassword
-                             ? "border-red-500"
-                             : "border-[#293545] focus:border-[#667eea]"
+                            editingBranch
+                              ? "cursor-not-allowed border-[#293545] opacity-70"
+                              : errors.managerPassword
+                                ? "border-red-500"
+                                : "border-[#293545] focus:border-[#667eea]"
                           }`}
                       />
 
