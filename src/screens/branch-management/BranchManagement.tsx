@@ -51,7 +51,6 @@ const emptyForm: BranchFormData = {
   contactNumber: "",
   operatingHours: "10:00 AM - 05:00 PM",
   dateOpened: "",
-
   fullAddress: "",
   city: "",
   state: "",
@@ -159,7 +158,12 @@ export default function BranchManagement() {
     pincode: "",
   });
 
-  const ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+  const headOfficePercentage =
+    totalBranches > 0 ? Math.round((headOfficeCount / totalBranches) * 100) : 0;
+
+  const subBranchPercentage =
+    totalBranches > 0 ? Math.round((subBranchCount / totalBranches) * 100) : 0;
+
   const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[@#$%&*!]).{8,}$/;
   // ============================================================
   // LOAD BRANCHES
@@ -355,7 +359,7 @@ export default function BranchManagement() {
       managerName: branch.managerName,
       managerEmail: branch.managerEmail,
       contactNumber: branch.contactNumber,
-      managerPassword: branch.managerPassword,
+      managerPassword: branch.managerPassword || "",
 
       operatingHours: branch.operatingHours,
       dateOpened: branch.dateOpened,
@@ -855,31 +859,37 @@ export default function BranchManagement() {
         <div className="relative flex items-center justify-center h-[200px]">
           {/* Left Label */}
           <div className="absolute left-50 text-base text-[#10b981] font-medium">
-            Sub Branches: {Math.round((subBranchCount / totalBranches) * 100)}%
+            Sub Branches: {subBranchPercentage}%
           </div>
 
           {/* Chart */}
           <div className="w-[150px]">
-            <PieChart
-              data={[
-                {
-                  title: "Head Office",
-                  value: headOfficeCount,
-                  color: "#6366f1",
-                },
-                {
-                  title: "Sub Branches",
-                  value: subBranchCount,
-                  color: "#10b981",
-                },
-              ]}
-              lineWidth={100}
-            />
+            {totalBranches > 0 ? (
+              <PieChart
+                data={[
+                  {
+                    title: "Head Office",
+                    value: headOfficeCount,
+                    color: "#6366f1",
+                  },
+                  {
+                    title: "Sub Branches",
+                    value: subBranchCount,
+                    color: "#10b981",
+                  },
+                ]}
+                lineWidth={100}
+              />
+            ) : (
+              <div className="text-slate-400 text-sm">
+                No branch data available
+              </div>
+            )}
           </div>
 
           {/* Right Label */}
           <div className="absolute top-25 right-55 text-base text-[#6366f1] font-medium">
-            Head Office: {Math.round((headOfficeCount / totalBranches) * 100)}%
+            Head Office: {headOfficePercentage}%
           </div>
         </div>
       </div>
@@ -1490,39 +1500,89 @@ export default function BranchManagement() {
               {/* ==================================================
             BRANCH CONTACT DETAILS
         =================================================== */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="overflow-hidden rounded-2xl border border-[#293545] bg-[#0d121a]">
+                  <div className="flex items-center gap-3 border-b border-[#293545] bg-[#151c27] px-5 py-4">
+                    <div className="text-xl">📞</div>
 
-              <div className="overflow-hidden rounded-2xl border border-[#293545] bg-[#0d121a]">
-                <div className="flex items-center gap-3 border-b border-[#293545] bg-[#151c27] px-5 py-4">
-                  <div className="text-xl">📞</div>
-
-                  <h3 className="text-lg font-bold text-white">
-                    Branch Contact Details
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-1 divide-y divide-[#293545] md:grid-cols-2 md:divide-x md:divide-y-0">
-                  {/* BRANCH CONTACT */}
-
-                  <div className="flex items-center justify-between gap-4 px-5 py-5">
-                    <span className="text-sm text-[#71839a]">
-                      Branch Contact:
-                    </span>
-
-                    <span className="text-sm font-bold text-white">
-                      {viewingBranch.branchContact}
-                    </span>
+                    <h3 className="text-lg font-bold text-white">
+                      Branch Contact Details
+                    </h3>
                   </div>
 
-                  {/* BRANCH EMAIL */}
+                  <div className="grid grid-cols-1 divide-y divide-[#293545]">
+                    {/* BRANCH CONTACT */}
 
-                  <div className="flex items-center justify-between gap-4 px-5 py-5">
-                    <span className="text-sm text-[#71839a]">
-                      Branch Email:
-                    </span>
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">
+                        Branch Contact:
+                      </span>
 
-                    <span className="max-w-[60%] break-all text-right text-sm font-bold text-white">
-                      {viewingBranch.branchEmail}
-                    </span>
+                      <span className="text-sm font-bold text-white">
+                        {viewingBranch.branchContact}
+                      </span>
+                    </div>
+
+                    {/* BRANCH EMAIL */}
+
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">
+                        Branch Email:
+                      </span>
+
+                      <span className="max-w-[60%] break-all text-right text-sm font-bold text-white">
+                        {viewingBranch.branchEmail}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="overflow-hidden rounded-2xl border border-[#293545] bg-[#0d121a]">
+                  <div className="flex items-center gap-3 border-b border-[#293545] bg-[#151c27] px-5 py-4">
+                    <div className="text-xl">
+                      <MapPin />
+                    </div>
+
+                    <h3 className="text-lg font-bold text-white">Address</h3>
+                  </div>
+
+                  <div className="divide-y divide-[#293545]">
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">Address:</span>
+
+                      <span className="text-sm font-bold text-white">
+                        {viewingBranch.location}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">City:</span>
+
+                      <span className="max-w-[60%] break-all text-right text-sm font-bold text-white">
+                        {viewingBranch.city}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">State:</span>
+
+                      <span className="text-sm font-bold text-white">
+                        {viewingBranch.state}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">Pincode:</span>
+
+                      <span className="text-sm font-bold text-white">
+                        {viewingBranch.pincode}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 px-5 py-5">
+                      <span className="text-sm text-[#71839a]">Country:</span>
+
+                      <span className="text-sm font-bold text-white">
+                        {viewingBranch.country}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1608,24 +1668,26 @@ export default function BranchManagement() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                  <div>
-                    <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
-                      Branch Type
-                    </label>
+                  {!(editingBranch && editingBranch.type === "Head Office") && (
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        Branch Type
+                      </label>
 
-                    <select
-                      value={formData.type}
-                      onChange={(event) =>
-                        handleInputChange("type", event.target.value)
-                      }
-                      className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
-                    >
-                      {!hasHeadOffice && (
-                        <option value="Head Office">Head Office</option>
-                      )}
-                      <option value="Sub Branch">Sub Branch</option>
-                    </select>
-                  </div>
+                      <select
+                        value={formData.type}
+                        onChange={(e) =>
+                          handleInputChange("type", e.target.value)
+                        }
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none focus:border-[#667eea]"
+                      >
+                        {!hasHeadOffice && (
+                          <option value="Head Office">Head Office</option>
+                        )}
+                        <option value="Sub Branch">Sub Branch</option>
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -2134,21 +2196,36 @@ export default function BranchManagement() {
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Manager Password
                     </label>
+
                     <div className="relative">
                       <input
-                        type={showPassword ? "text" : "password"}
-                        value={formData.managerPassword}
+                        type={
+                          editingBranch
+                            ? "password"
+                            : showPassword
+                              ? "text"
+                              : "password"
+                        }
+                        value={
+                          editingBranch
+                            ? "********"
+                            : (formData.managerPassword ?? "")
+                        }
+                        disabled={!!editingBranch}
                         onChange={(e) =>
+                          !editingBranch &&
                           handleInputChange("managerPassword", e.target.value)
                         }
                         onBlur={() => {
-                          if (!formData.managerPassword.trim()) {
+                          if (editingBranch) return;
+
+                          if (!(formData.managerPassword ?? "").trim()) {
                             setErrors((prev) => ({
                               ...prev,
                               managerPassword: "Manager Password is required",
                             }));
                           } else if (
-                            !passwordRegex.test(formData.managerPassword)
+                            !passwordRegex.test(formData.managerPassword ?? "")
                           ) {
                             setErrors((prev) => ({
                               ...prev,
@@ -2162,18 +2239,28 @@ export default function BranchManagement() {
                             }));
                           }
                         }}
-                        placeholder="Enter Password"
-                        className={`h-12 w-full rounded-lg border bg-[#0b1017] px-3 pr-10 text-sm text-white outline-none placeholder:text-[#536579]
-        ${
-          errors.managerPassword
-            ? "border-red-500"
-            : "border-[#293545] focus:border-[#667eea]"
-        }`}
+                        placeholder={
+                          editingBranch ? "********" : "Enter Password"
+                        }
+                        className={`h-12 w-full rounded-lg border bg-[#0b1017] px-3 pr-10 text-sm text-white outline-none
+                          ${
+                             editingBranch
+                             ? "cursor-not-allowed border-[#293545] opacity-70"
+                             : errors.managerPassword
+                             ? "border-red-500"
+                             : "border-[#293545] focus:border-[#667eea]"
+                          }`}
                       />
+
                       <button
                         type="button"
+                        disabled={!!editingBranch}
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#71839a] hover:text-white"
+                        className={`absolute right-3 top-1/2 -translate-y-1/2 ${
+                          editingBranch
+                            ? "cursor-not-allowed text-[#536579]"
+                            : "text-[#71839a] hover:text-white"
+                        }`}
                       >
                         {showPassword ? (
                           <EyeOff size={18} />
@@ -2182,13 +2269,15 @@ export default function BranchManagement() {
                         )}
                       </button>
                     </div>
+
                     {editingBranch && (
                       <p className="mt-1 text-xs text-[#71839a]">
                         If manager email changes, a new temporary password will
                         be sent to that email.
                       </p>
                     )}
-                    {errors.managerPassword && (
+
+                    {!editingBranch && errors.managerPassword && (
                       <p className="mt-1 text-xs text-red-400">
                         {errors.managerPassword}
                       </p>
