@@ -40,7 +40,8 @@ import type {
 const emptyForm: BranchFormData = {
   type: "Sub Branch",
   branchId: "",
-  bankName: "",
+  bankName: "NERALAKATTE CA BANK",
+  branchName: "",
   ifscCode: "",
   location: "",
   branchContact: "",
@@ -135,6 +136,13 @@ export default function BranchManagement() {
   const activeBranches = branches.filter(
     (branch) => branch.status === "Active",
   ).length;
+  const headOffice = branches.find((branch) => branch.type === "Head Office");
+
+  const minSubBranchDate = headOffice?.dateOpened
+    ? new Date(new Date(headOffice.dateOpened).getTime() + 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split("T")[0]
+    : "";
 
   const headOfficeCount = branches.filter(
     (b) => b.type === "Head Office",
@@ -217,8 +225,14 @@ export default function BranchManagement() {
         return matchesSearch && matchesType && matchesStatus;
       })
       .sort((a, b) => {
+        // Always keep Head Office on top
+        if (a.type === "Head Office" && b.type !== "Head Office") return -1;
+        if (a.type !== "Head Office" && b.type === "Head Office") return 1;
+
+        // Then sort remaining branches by branch number
         const aNum = Number(a.branchId.replace(/\D/g, ""));
         const bNum = Number(b.branchId.replace(/\D/g, ""));
+
         return aNum - bNum;
       });
   }, [branches, search, typeFilter, statusFilter]);
@@ -307,6 +321,58 @@ export default function BranchManagement() {
         managerPassword: message,
       }));
     }
+    if (field === "pincode") {
+      setErrors((prev) => ({
+        ...prev,
+        pincode:
+          value && !/^\d{6}$/.test(value) ? "Pincode must be 6 digits" : "",
+      }));
+    }
+
+    if (field === "city") {
+      setErrors((prev) => ({
+        ...prev,
+        city: value.trim() ? "" : "City is required",
+      }));
+    }
+
+    if (field === "state") {
+      setErrors((prev) => ({
+        ...prev,
+        state: value ? "" : "State is required",
+      }));
+    }
+
+    if (field === "fullAddress") {
+      setErrors((prev) => ({
+        ...prev,
+        fullAddress: value.trim() ? "" : "Full Address is required",
+      }));
+    }
+    if (
+      (field === "branchEmail" || field === "managerEmail") &&
+      formData.branchEmail &&
+      formData.managerEmail
+    ) {
+      if (
+        (field === "branchEmail" ? value : formData.branchEmail)
+          .toLowerCase()
+          .trim() ===
+        (field === "managerEmail" ? value : formData.managerEmail)
+          .toLowerCase()
+          .trim()
+      ) {
+        setErrors((prev) => ({
+          ...prev,
+          managerEmail: "Manager Email cannot be same as Branch Email",
+        }));
+      } else {
+        setErrors((prev) => ({
+          ...prev,
+          managerEmail: "",
+        }));
+      }
+    }
   }
 
   // ============================================================
@@ -316,17 +382,33 @@ export default function BranchManagement() {
   function handleAddBranch() {
     setEditingBranch(null);
 
-    const maxBranchNumber = Math.max(
-      0,
-      ...branches.map((branch) => Number(branch.branchId.replace(/\D/g, ""))),
-    );
+    const branchType = hasHeadOffice ? "Sub Branch" : "Head Office";
 
-    const nextNumber = maxBranchNumber + 1;
+    let branchId = "";
+
+    if (branchType === "Head Office") {
+      branchId = "HO-0001";
+    } else {
+      const maxSubBranchNumber = Math.max(
+        0,
+        ...branches
+          .filter((b) => b.type === "Sub Branch")
+          .map((b) => Number(b.branchId.replace(/\D/g, ""))),
+      );
+
+      branchId = `BRN-${String(maxSubBranchNumber + 1).padStart(4, "0")}`;
+    }
+
+    const nextNumber =
+      Math.max(
+        0,
+        ...branches.map((branch) => Number(branch.branchId.replace(/\D/g, ""))),
+      ) + 1;
 
     setFormData({
       ...emptyForm,
-      type: hasHeadOffice ? "Sub Branch" : "Head Office",
-      branchId: `BRN-${String(nextNumber).padStart(4, "0")}`,
+      type: branchType,
+      branchId,
       ifscCode: `BANK${String(nextNumber).padStart(7, "0")}`,
     });
 
@@ -351,6 +433,7 @@ export default function BranchManagement() {
       type: branch.type,
       branchId: branch.branchId,
       bankName: branch.bankName,
+      branchName: branch.branchName ?? "",
       ifscCode: branch.ifscCode,
       location: branch.location,
 
@@ -614,6 +697,34 @@ export default function BranchManagement() {
       return;
     }
 
+    if (formData.type === "Sub Branch" && !formData.branchName.trim()) {
+      alert("Branch Name is required");
+      return;
+    }
+    if (formData.type === "Sub Branch") {
+      const headOffice = branches.find(
+        (branch) => branch.type === "Head Office",
+      );
+
+      if (headOffice) {
+        const headOfficeDate = new Date(headOffice.dateOpened);
+        const subBranchDate = new Date(formData.dateOpened);
+
+        if (subBranchDate <= headOfficeDate) {
+          alert(
+            `Sub Branch opening date must be after Head Office opening date (${headOffice.dateOpened})`,
+          );
+          return;
+        }
+      }
+    }
+    if (
+      formData.branchEmail.trim().toLowerCase() ===
+      formData.managerEmail.trim().toLowerCase()
+    ) {
+      alert("Branch Email and Manager Email cannot be the same");
+      return;
+    }
     // ============================================================
     // SAVE / UPDATE
     // ============================================================
@@ -1409,6 +1520,17 @@ export default function BranchManagement() {
                         {viewingBranch.type.toUpperCase()}
                       </span>
                     </div>
+                    {viewingBranch.type === "Sub Branch" && (
+                      <div className="flex items-center justify-between gap-4 px-5 py-4">
+                        <span className="text-sm text-[#71839a]">
+                          Branch Name:
+                        </span>
+
+                        <span className="text-sm font-bold text-white">
+                          {viewingBranch.branchName}
+                        </span>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between gap-4 px-5 py-4">
                       <span className="text-sm text-[#71839a]">Branch ID:</span>
@@ -1737,6 +1859,28 @@ export default function BranchManagement() {
                       </p>
                     )}
                   </div>
+                  {formData.type === "Sub Branch" && (
+                    <div>
+                      <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
+                        Branch Name
+                      </label>
+
+                      <input
+                        value={formData.branchName}
+                        onChange={(event) =>
+                          handleInputChange("branchName", event.target.value)
+                        }
+                        placeholder="Enter Branch Name"
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
+                      />
+
+                      {touched.branchName && !formData.branchName.trim() && (
+                        <p className="mt-1 text-xs text-red-400">
+                          Branch Name is required
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
@@ -1761,7 +1905,7 @@ export default function BranchManagement() {
                     )}
                   </div>
 
-                  <div className="md:col-span-2">
+                  <div className="">
                     <label className="mb-2 block text-sm font-semibold text-[#b7c4d2]">
                       Location
                     </label>
@@ -1889,7 +2033,6 @@ export default function BranchManagement() {
                           )
                         }
                         placeholder="500001"
-                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
                       />
 
                       {errors.pincode && (
@@ -2051,6 +2194,9 @@ export default function BranchManagement() {
                     <input
                       type="date"
                       value={formData.dateOpened}
+                      min={
+                        formData.type === "Sub Branch" ? minSubBranchDate : ""
+                      }
                       max={today}
                       onChange={(e) => {
                         const value = e.target.value;
