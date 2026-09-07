@@ -2033,6 +2033,7 @@ export default function BranchManagement() {
                           )
                         }
                         placeholder="500001"
+                         className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
                       />
 
                       {errors.pincode && (
