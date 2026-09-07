@@ -1,4 +1,4 @@
-import type { Customer, LoanProduct, LoanApplication, AuditLog, Branch } from './types'
+import type { Customer, LoanApplication, AuditLog, } from './types'
 
 // Kept only as historical design/reference data. Customer Management must not
 // consume this collection; live records are provided by the Customer API.

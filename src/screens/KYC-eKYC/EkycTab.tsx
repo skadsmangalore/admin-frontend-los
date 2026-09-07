@@ -81,9 +81,9 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
 
   const existingAadhaarDoc = isOrganisation
     ? signatory
-      ? signatoryDocFor(signatory, "Aadhaar Card")
+      ? signatoryDocFor(signatory, "Aadhaar")
       : undefined
-    : docFor(customer, "Aadhaar Card");
+    : docFor(customer, "Aadhaar");
 
   const existingFaceDoc = isOrganisation
     ? signatory
@@ -176,7 +176,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
           if (s.id !== signatory.id) return s;
           const nextDocs = existingAadhaarDoc
             ? s.documents.map((d) =>
-                d.type === "Aadhaar Card" ? updatedDoc : d,
+                d.type === "Aadhaar" ? updatedDoc : d,
               )
             : [...s.documents, updatedDoc];
           return { ...s, documents: nextDocs };
@@ -189,7 +189,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
       } else {
         const nextDocs = existingAadhaarDoc
           ? customer.documents.map((d) =>
-              d.type === "Aadhaar Card" ? updatedDoc : d,
+              d.type === "Aadhaar" ? updatedDoc : d,
             )
           : [...customer.documents, updatedDoc];
 
@@ -377,7 +377,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
         >
           {isOrganisation ? "Organisation eKYC" : "Electronic KYC"}
         </div>
-        <div className="text-[10px] font-mono" style={{ color: "#698199" }}>
+        <div className="text-[11px] text-slate-500 font-mono">
           {isOrganisation
             ? "Electronic verification is performed on the organisation's authorised signatory."
             : "Perform Aadhaar OTP verification and face verification for the selected customer."}
@@ -442,8 +442,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
           }}
         >
           <div
-            className="text-[9px] font-mono uppercase tracking-wider"
-            style={{ color: "#3a5060" }}
+            className="text-[10px] text-slate-500 font-mono uppercase tracking-wider"
           >
             {aadhaarSectionTitle}
           </div>
@@ -451,8 +450,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
 
         <div className="p-4">
           <div
-            className="text-[9px] font-mono mb-2"
-            style={{ color: "#698199" }}
+            className="text-[11px] text-slate-500 font-mono mb-2"
           >
             Aadhaar Number
           </div>
@@ -590,8 +588,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
           }}
         >
           <div
-            className="text-[9px] font-mono uppercase tracking-wider"
-            style={{ color: "#3a5060" }}
+            className="text-[10px] text-slate-500 font-mono uppercase tracking-wider"
           >
             {faceSectionTitle}
           </div>
@@ -599,8 +596,7 @@ export default function EKYCTab({ customer, onUpdateCustomer }: EKYCTabProps) {
 
         <div className="p-4">
           <div
-            className="text-[9px] font-mono mb-3"
-            style={{ color: "#698199" }}
+            className="text-[10px] text-slate-500 font-mono mb-3"
           >
             {isOrganisation
               ? "Capture a live photograph of the authorised signatory."

@@ -139,8 +139,8 @@ export function buildAadhaarVerifiedDoc(
   aadhaarNumber: string,
 ): CustomerDocumentRecord {
   return {
-    id: existing?.id ?? `DOC-${customerId}-AadhaarCard`,
-    type: "Aadhaar Card",
+    id: existing?.id ?? `DOC-${customerId}-Aadhaar`,
+    type: "Aadhaar",
     reference: aadhaarNumber,
     status: "Verified",
     uploadedDate: existing?.uploadedDate ?? todayISO(),

@@ -25,7 +25,7 @@ function WorkflowStep({
   return (
     <div className="flex items-center gap-2">
       <div
-        className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-mono font-bold shrink-0"
+        className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-mono font-bold shrink-0"
         style={{
           background: done ? "#22c55e22" : active ? "#5ba3ff22" : "#1a2030",
           color: rejected
@@ -43,7 +43,7 @@ function WorkflowStep({
         {done ? "✓" : "·"}
       </div>
       <span
-        className="text-[10px] font-mono"
+        className="text-[11px] font-mono"
         style={{
           color: rejected
             ? "#f0455f"
@@ -89,7 +89,7 @@ function DocumentCard({
       }}
     >
       <div className="flex items-start justify-between mb-2">
-        <span className="text-[10px] font-medium" style={{ color: "#c8d8e8" }}>
+        <span className="text-[12px] font-medium" style={{ color: "#c8d8e8" }}>
           {docType}
         </span>
 
@@ -113,10 +113,10 @@ function DocumentCard({
 
       {doc && status === "Verified" && (
         <div>
-          <div className="text-[9px] font-mono" style={{ color: "#3a5060" }}>
+          <div className="text-[10px] text-slate-500 font-mono">
             Verified Date: {doc.verifiedDate}
           </div>
-          <div className="text-[9px] font-mono" style={{ color: "#3a5060" }}>
+          <div className="text-[10px] text-slate-500 font-mono" >
             Verified By: {doc.verifiedBy}
           </div>
 
@@ -412,8 +412,7 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
         }}
       >
         <div
-          className="text-[9px] font-mono uppercase tracking-wider mb-3"
-          style={{ color: "#3a5060" }}
+          className="text-[11px] text-slate-500 font-mono uppercase tracking-wider mb-3"
         >
           KYC Verification Workflow
         </div>
@@ -469,21 +468,13 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
             }}
           >
             <div
-              className="text-[9px] font-mono uppercase tracking-wider"
-              style={{ color: "#3a5060" }}
+              className="text-[11px] text-slate-500 font-mono uppercase tracking-wider"
             >
               KYC Document Verification
             </div>
-            <div
-              className="text-[9px] font-mono mt-1"
-              style={{ color: "#3a5060" }}
-            >
-              Documents were uploaded during Customer Creation. Review them
-              here.
-            </div>
           </div>
 
-          <div className="p-4 grid grid-cols-3 gap-3">
+          <div className="p-5 grid grid-cols-3 gap-3">
             {customer.documents.map((doc) => (
               <DocumentCard
                 key={doc.id}
@@ -675,8 +666,7 @@ export default function KYCTab({ customer, onUpdateCustomer }: KYCTabProps) {
         }}
       >
         <div
-          className="text-[9px] font-mono uppercase tracking-wider mb-2"
-          style={{ color: "#3a5060" }}
+          className="text-[10px] text-slate-500 font-mono uppercase tracking-wider mb-2"
         >
           Reviewer Notes
         </div>

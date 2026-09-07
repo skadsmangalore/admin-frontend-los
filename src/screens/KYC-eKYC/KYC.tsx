@@ -13,7 +13,7 @@ import EKYCTab from "./EkycTab";
 
 export default function KYCScreen() {
   const dispatch = useAppDispatch();
-  const customers = useAppSelector((s) => s.customers.items);
+  const customers = CUSTOMERS;
 
   const pending = customers.filter((c) => c.kycStatus !== "Verified");
   const [statusFilter, setStatusFilter] = useState<
@@ -178,8 +178,8 @@ export default function KYCScreen() {
             </button>
           </div>
           <div
-            className="text-[9px] font-mono uppercase tracking-wider"
-            style={{ color: "#3a5060" }}
+            className="text-[11px] text-slate-500 font-mono uppercase tracking-wider"
+            
           >
             KYC Customers
           </div>
@@ -196,7 +196,7 @@ export default function KYCScreen() {
           >
             <button
               onClick={() => setTypeFilter("all")}
-              className="px-2.5 py-1 text-[9px] font-mono"
+              className="px-2.5 py-1 text-[11px] font-mono"
               style={{
                 background: typeFilter === "all" ? "#1a2030" : "transparent",
                 color: typeFilter === "all" ? "#c8d8e8" : "#698199",
@@ -207,7 +207,7 @@ export default function KYCScreen() {
 
             <button
               onClick={() => setTypeFilter("Individual")}
-              className="px-2.5 py-1 text-[9px] font-mono"
+              className="px-2.5 py-1 text-[11px] font-mono"
               style={{
                 background:
                   typeFilter === "Individual" ? "#1a2030" : "transparent",
@@ -219,7 +219,7 @@ export default function KYCScreen() {
 
             <button
               onClick={() => setTypeFilter("Organisation")}
-              className="px-2.5 py-1 text-[9px] font-mono"
+              className="px-2.5 py-1 text-[11px] font-mono"
               style={{
                 background:
                   typeFilter === "Organisation" ? "#1a2030" : "transparent",
@@ -235,7 +235,7 @@ export default function KYCScreen() {
             onChange={(e) =>
               setStatusFilter(e.target.value as typeof statusFilter)
             }
-            className="mt-2 px-2 py-1 text-[9px] font-mono rounded outline-none"
+            className="mt-2 px-2 py-1 text-[11px] font-mono rounded outline-none"
             style={{
               background: "#0a0f1a",
               border: "1px solid #1a2030",
@@ -255,7 +255,7 @@ export default function KYCScreen() {
           {visibleCustomers.length === 0 && (
             <div className="px-4 py-6 text-center">
               <span
-                className="text-[10px] font-mono"
+                className="text-[14px] font-mono"
                 style={{ color: "#3a5060" }}
               >
                 No customers found.
@@ -285,13 +285,13 @@ export default function KYCScreen() {
                 <div className="flex items-start justify-between">
                   <div>
                     <div
-                      className="text-[10px] font-medium"
+                      className="text-[11px] font-medium"
                       style={{ color: "#c8d8e8" }}
                     >
                       {customer.name}
                     </div>
                     <div
-                      className="text-[9px] font-mono mt-0.5"
+                      className="text-[10px] font-mono mt-0.5"
                       style={{ color: "#3a5060" }}
                     >
                       {customer.id} · {customer.type}
@@ -299,7 +299,7 @@ export default function KYCScreen() {
                   </div>
 
                   <span
-                    className="text-[8px] font-mono px-1 py-0.5 rounded mt-0.5"
+                    className="text-[9px] font-mono px-1 py-0.5 rounded mt-0.5"
                     style={{
                       color: KYC_STATUS_COLOR[customer.kycStatus],
                       background: KYC_STATUS_COLOR[customer.kycStatus] + "18",
@@ -331,7 +331,7 @@ export default function KYCScreen() {
       {detail ? (
         <div className="flex-1 overflow-y-auto">
           <div className="p-5 space-y-5">
-            <div className="md:hidden mb-4 text-[10px]">
+            <div className="md:hidden mb-4 text-[11px]">
               <button onClick={() => setShowCustomerList(true)}>
                 ☰ Customers
               </button>
@@ -352,7 +352,7 @@ export default function KYCScreen() {
               <div className="flex gap-2">
                 <button
                   onClick={() => setShowRejectBox((v) => !v)}
-                  className="px-3 py-1.5 text-[10px] font-mono font-medium rounded"
+                  className="px-3 py-1.5 text-[11px] font-mono font-medium rounded"
                   style={{
                     background: "#f0455f22",
                     color: "#f0455f",
@@ -369,7 +369,7 @@ export default function KYCScreen() {
                       ? "Verify all available documents or complete Aadhaar OTP and Face verification"
                       : ""
                   }
-                  className="px-3 py-1.5 text-[10px] font-mono font-medium rounded"
+                  className="px-3 py-1.5 text-[11px] font-mono font-medium rounded"
                   style={{
                     background: canApproveKyc ? "#22c55e" : "#1a2030",
                     color: canApproveKyc ? "#000" : "#3a5060",
@@ -389,8 +389,7 @@ export default function KYCScreen() {
             >
               <div>
                 <div
-                  className="text-[9px] font-mono uppercase"
-                  style={{ color: "#3a5060" }}
+                  className="text-[12px] text-slate-500 font-mono uppercase"  
                 >
                   Customer ID
                 </div>
@@ -401,8 +400,7 @@ export default function KYCScreen() {
 
               <div>
                 <div
-                  className="text-[9px] font-mono uppercase"
-                  style={{ color: "#3a5060" }}
+                  className="text-[12px] text-slate-500  font-mono uppercase"
                 >
                   Mobile Number
                 </div>
@@ -413,8 +411,7 @@ export default function KYCScreen() {
 
               <div>
                 <div
-                  className="text-[9px] font-mono uppercase"
-                  style={{ color: "#3a5060" }}
+                  className="text-[12px] text-slate-500  font-mono uppercase"
                 >
                   CKYC Number
                 </div>
@@ -425,8 +422,7 @@ export default function KYCScreen() {
 
               <div>
                 <div
-                  className="text-[9px] font-mono uppercase"
-                  style={{ color: "#3a5060" }}
+                  className="text-[12px] text-slate-500  font-mono uppercase"
                 >
                   PAN Number
                 </div>
@@ -437,8 +433,7 @@ export default function KYCScreen() {
 
               <div>
                 <div
-                  className="text-[9px] font-mono uppercase"
-                  style={{ color: "#3a5060" }}
+                  className="text-[12px] text-slate-500  font-mono uppercase"
                 >
                   Aadhaar Number
                 </div>
@@ -449,8 +444,7 @@ export default function KYCScreen() {
 
               <div>
                 <div
-                  className="text-[9px] font-mono uppercase"
-                  style={{ color: "#3a5060" }}
+                  className="text-[12px] text-slate-500  font-mono uppercase"
                 >
                   KYC Status
                 </div>
@@ -474,7 +468,7 @@ export default function KYCScreen() {
                 }}
               >
                 <div
-                  className="text-[9px] font-mono uppercase tracking-wider mb-2"
+                  className="text-[11px] font-mono uppercase tracking-wider mb-2"
                   style={{ color: "#f0455f" }}
                 >
                   Reason for rejection
@@ -493,7 +487,7 @@ export default function KYCScreen() {
                 <button
                   onClick={rejectKYC}
                   disabled={!rejectReason.trim()}
-                  className="mt-2 px-3 py-1.5 text-[10px] font-mono font-medium rounded"
+                  className="mt-2 px-3 py-1.5 text-[11px] font-mono font-medium rounded"
                   style={{
                     background: rejectReason.trim() ? "#f0455f" : "#1a2030",
                     color: rejectReason.trim() ? "#fff" : "#3a5060",
@@ -514,7 +508,7 @@ export default function KYCScreen() {
             >
               <button
                 onClick={() => setActiveTab("kyc")}
-                className="flex-1 py-2.5 text-[10px] font-mono font-medium"
+                className="flex-1 py-2.5 text-sm font-mono font-medium"
                 style={{
                   background: activeTab === "kyc" ? "#1a2a3a" : "transparent",
                   color: activeTab === "kyc" ? "#c8d8e8" : "#698199",
@@ -529,7 +523,7 @@ export default function KYCScreen() {
 
               <button
                 onClick={() => setActiveTab("ekyc")}
-                className="flex-1 py-2.5 text-[10px] font-mono font-medium"
+                className="flex-1 py-2.5 text-sm font-mono font-medium"
                 style={{
                   background: activeTab === "ekyc" ? "#1a2a3a" : "transparent",
                   color: activeTab === "ekyc" ? "#c8d8e8" : "#698199",
@@ -562,7 +556,7 @@ export default function KYCScreen() {
         </div>
       ) : (
         <div className="flex-1 flex items-center justify-center">
-          <span className="text-[11px] font-mono" style={{ color: "#3a5060" }}>
+          <span className="text-sm font-mono" style={{ color: "#3a5060" }}>
             Select a customer to review KYC
           </span>
         </div>

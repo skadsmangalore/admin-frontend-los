@@ -583,6 +583,19 @@ export default function BranchManagement() {
       alert("IFSC Code already exists");
       return;
     }
+    // if (
+    //   formData.type === "Sub Branch" &&
+    //   branches.some(
+    //     (b) =>
+    //       b.type === "Sub Branch" &&
+    //       b.branchName?.trim().toLowerCase() ===
+    //         formData.branchName.trim().toLowerCase() &&
+    //       b.id !== editingBranch?.id,
+    //   )
+    // ) {
+    //   alert("Branch Name already exists");
+    //   return;
+    // }
 
     if (
       branches.some(
@@ -2033,7 +2046,7 @@ export default function BranchManagement() {
                           )
                         }
                         placeholder="500001"
-                         className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
+                        className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-white outline-none"
                       />
 
                       {errors.pincode && (
