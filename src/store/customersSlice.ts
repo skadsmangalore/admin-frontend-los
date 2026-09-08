@@ -1,5 +1,4 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { CUSTOMERS } from '../data'
 import type { Customer, CustomerActivityEntry } from '../types'
 
 export interface CustomersState {
@@ -7,7 +6,8 @@ export interface CustomersState {
 }
 
 const initialState: CustomersState = {
-  items: CUSTOMERS,
+  // Customer Management is API-backed. Never seed it from src/data.ts.
+  items: [],
 }
 
 const customersSlice = createSlice({

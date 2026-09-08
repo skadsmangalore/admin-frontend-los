@@ -1,5 +1,10 @@
-import { useState } from 'react'
-import { ArrowLeft, Landmark, CheckCircle, AlertCircle } from 'lucide-react'
+ import { useState } from 'react'
+ import { ArrowLeft, Landmark, CheckCircle, AlertCircle } from 'lucide-react'
+import {
+  requestAdminPasswordReset,
+  resetAdminPassword,
+  verifyAdminOtp,
+} from './customer/api/adminAuthApi'
 
 interface PasswordResetProps {
   onResetSuccess: () => void
@@ -48,41 +53,36 @@ export default function PasswordResetScreen({
   // STEP 1: Email Entry
   // ──────────────────────────────────────────────────────────────
 
-  function handleEmailSubmit(e: React.FormEvent) {
+  async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     setIsLoading(true)
 
-    if (!email) {
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!normalizedEmail) {
       setError('Please enter your email address')
       setIsLoading(false)
       return
     }
 
-    if (!email.includes('@')) {
+    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
       setError('Invalid email format')
       setIsLoading(false)
       return
     }
 
-    // Simulate API call to check email and send OTP
-    setTimeout(() => {
-      if (email.endsWith('@bank.com')) {
-        // Email valid - send OTP
-        setStep('otp')
-        setOtpExpiry(new Date(Date.now() + 5 * 60 * 1000)) // 5 minutes
-        setOtpAttempts(0)
-        console.log('AUDIT: PASSWORD_RESET_EMAIL_SENT', {
-          email,
-          timestamp: new Date().toISOString(),
-        })
-      } else {
-        setError('Email not found in system')
-      }
+    try {
+      await requestAdminPasswordReset(normalizedEmail)
+      setEmail(normalizedEmail)
+      setStep('otp')
+      setOtpExpiry(new Date(Date.now() + 5 * 60 * 1000))
+      setOtpAttempts(0)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to send reset code')
+    } finally {
       setIsLoading(false)
-    }, 800)
+    }
   }
-
   // ──────────────────────────────────────────────────────────────
   // STEP 2: OTP Verification
   // ──────────────────────────────────────────────────────────────
@@ -99,10 +99,9 @@ export default function PasswordResetScreen({
     }
   }
 
-  function handleOtpVerify() {
+  async function handleOtpVerify() {
     setError('')
     setIsLoading(true)
-
     const otpCode = otp.join('')
 
     if (otpCode.length !== 6) {
@@ -110,52 +109,48 @@ export default function PasswordResetScreen({
       setIsLoading(false)
       return
     }
-
     if (otpAttempts >= 3) {
       setError('Too many failed attempts. Request a new OTP.')
       setIsLoading(false)
       return
     }
-
     if (otpExpiry && new Date() > otpExpiry) {
       setError('OTP has expired. Please request a new one.')
       setIsLoading(false)
       return
     }
 
-    setTimeout(() => {
-      if (otpCode === '123456') { // Mock OTP
-        setStep('password')
-        setOtp(['', '', '', '', '', ''])
-        console.log('AUDIT: PASSWORD_RESET_OTP_VERIFIED', {
-          email,
-          timestamp: new Date().toISOString(),
-        })
-      } else {
-        setOtpAttempts(prev => prev + 1)
-        setError(`Invalid OTP. ${3 - otpAttempts - 1} attempts remaining.`)
-        setOtp(['', '', '', '', '', ''])
-      }
+    try {
+      const response = await verifyAdminOtp(email, otpCode)
+      if (!response.verified) throw new Error(response.message || 'Invalid OTP')
+      setStep('password')
+    } catch (err) {
+      setOtpAttempts((attempts) => attempts + 1)
+      setError(err instanceof Error ? err.message : 'Invalid OTP')
+      setOtp(['', '', '', '', '', ''])
+    } finally {
       setIsLoading(false)
-    }, 800)
+    }
   }
-
-  function handleResendOtp() {
+  async function handleResendOtp() {
+    setIsLoading(true)
     setOtp(['', '', '', '', '', ''])
-    setOtpAttempts(0)
-    setOtpExpiry(new Date(Date.now() + 5 * 60 * 1000))
     setError('')
-    console.log('AUDIT: PASSWORD_RESET_OTP_RESENT', {
-      email,
-      timestamp: new Date().toISOString(),
-    })
+    try {
+      await requestAdminPasswordReset(email)
+      setOtpAttempts(0)
+      setOtpExpiry(new Date(Date.now() + 5 * 60 * 1000))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend reset code')
+    } finally {
+      setIsLoading(false)
+    }
   }
-
   // ──────────────────────────────────────────────────────────────
   // STEP 3: New Password Entry
   // ──────────────────────────────────────────────────────────────
 
-  function handlePasswordReset(e: React.FormEvent) {
+  async function handlePasswordReset(e: React.FormEvent) {
     e.preventDefault()
     setError('')
     setIsLoading(true)
@@ -165,30 +160,26 @@ export default function PasswordResetScreen({
       setIsLoading(false)
       return
     }
-
     if (passwordErrors.length > 0) {
       setError('Password does not meet requirements')
       setIsLoading(false)
       return
     }
-
     if (newPassword !== confirmPassword) {
       setError('Passwords do not match')
       setIsLoading(false)
       return
     }
 
-    setTimeout(() => {
-      // In real app, would hash and update password
-      console.log('AUDIT: PASSWORD_RESET_SUCCESS', {
-        email,
-        timestamp: new Date().toISOString(),
-      })
+    try {
+      await resetAdminPassword(email, otp.join(''), newPassword)
       setStep('success')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reset password')
+    } finally {
       setIsLoading(false)
-    }, 800)
+    }
   }
-
   // ──────────────────────────────────────────────────────────────
   // RENDER: Email Entry (STEP 1)
   // ──────────────────────────────────────────────────────────────
