@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Box,
 } from "lucide-react";
 import {
   getLoanProducts,
@@ -76,7 +77,7 @@ export default function LoanProducts() {
 
   const [statusFilter, setStatusFilter] = useState<"All" | LoanStatus>("All");
 
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -328,6 +329,16 @@ export default function LoanProducts() {
 
   return (
     <div className="min-h-full bg-[#08090d] p-4 text-white md:p-6">
+      <div className="mb-6 rounded-2xl border border-[#1d2733] bg-[#10141c] p-6 shadow-lg">
+        <div className="flex items-center gap-3">
+          <div className=" flex items-center">
+            <Box size={28} className="text-indigo-500" />
+          </div>
+          <h1 className="text-lg font-semibold text-slate-200">
+            System Settings - Loan Product Code Management
+          </h1>
+        </div>
+      </div>
       {/* ======================================================
           PAGE HEADER
       ======================================================= */}
@@ -1022,7 +1033,7 @@ export default function LoanProducts() {
               <div className="rounded-xl border border-[#293545] bg-[#0d121a] p-5">
                 <div className="mb-5 border-b border-[#293545] pb-3">
                   <h3 className="text-base font-bold text-[#8ea5ff]">
-                   Loan  Amount &amp; Tenure
+                    Loan Amount &amp; Tenure
                   </h3>
                 </div>
 

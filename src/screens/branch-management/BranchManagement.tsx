@@ -583,19 +583,19 @@ export default function BranchManagement() {
       alert("IFSC Code already exists");
       return;
     }
-    // if (
-    //   formData.type === "Sub Branch" &&
-    //   branches.some(
-    //     (b) =>
-    //       b.type === "Sub Branch" &&
-    //       b.branchName?.trim().toLowerCase() ===
-    //         formData.branchName.trim().toLowerCase() &&
-    //       b.id !== editingBranch?.id,
-    //   )
-    // ) {
-    //   alert("Branch Name already exists");
-    //   return;
-    // }
+    if (
+      formData.type === "Sub Branch" &&
+      branches.some(
+        (b) =>
+          b.type === "Sub Branch" &&
+          b.branchName?.trim().toLowerCase() ===
+            formData.branchName.trim().toLowerCase() &&
+          b.id !== editingBranch?.id,
+      )
+    ) {
+      alert("Branch Name already exists");
+      return;
+    }
 
     if (
       branches.some(
@@ -1157,6 +1157,9 @@ export default function BranchManagement() {
                   <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
                     Bank Name
                   </th>
+                  <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
+                    Branch Name
+                  </th>
 
                   <th className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-[#9cafc3]">
                     IFSC Code
@@ -1252,6 +1255,21 @@ export default function BranchManagement() {
 
                           <span className="text-xs font-semibold text-[#d9e2ec]">
                             {branch.bankName}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <Building2
+                            size={14}
+                            className="shrink-0 text-[#6d8cff]"
+                          />
+
+                          <span className="text-xs font-semibold text-[#d9e2ec]">
+                            {branch.type === "Head Office"
+                              ? "Head Office"
+                              : branch.branchName}
                           </span>
                         </div>
                       </td>
