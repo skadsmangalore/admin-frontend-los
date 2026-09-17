@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('https://static.figma.com/font/Inter_1') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('https://static.figma.com/font/DMMono-Regular_1') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('https://static.figma.com/font/DMMono-Medium_1') format('woff2');
+}
+
+@font-face {
+  font-family: 'Roboto Slab';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('https://static.figma.com/font/RobotoSlab_wght__2') format('woff2');
+}
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --font-display: 'Roboto Slab', Georgia, serif;
+}
+
+:root {
+  --bg: #080b10;
+  --surface: #0e1318;
+  --surface-2: #141a22;
+  --border: #1e2a36;
+  --border-2: #263344;
+  --text-primary: #e8edf2;
+  --text-secondary: #7a92a8;
+  --text-muted: #4a6070;
+  --accent-blue: #2d8fff;
+  --accent-teal: #00c9a7;
+  --accent-amber: #f5a623;
+  --accent-red: #f0455f;
+  --accent-violet: #8b5cf6;
+  --accent-green: #22c55e;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #1e2a36 transparent;
+}
+
+*::-webkit-scrollbar { width: 4px; height: 4px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #1e2a36; border-radius: 2px; }
+*::-webkit-scrollbar-thumb:hover { background: #263344; }
+
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}

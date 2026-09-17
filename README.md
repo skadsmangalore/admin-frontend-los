@@ -1,2 +1,2 @@
-# LOS-Frontend
-Frontend Implimentation
+## LOS-Frontend
+Frontend Implementation
