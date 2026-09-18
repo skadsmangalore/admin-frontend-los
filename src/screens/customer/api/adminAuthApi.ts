@@ -78,3 +78,16 @@ export function resetAdminPassword(
     body: { email, otp, newPassword },
   });
 }
+
+export function verifyAdminPasswordResetOtp(
+  email: string,
+  otp: string,
+): Promise<VerifyOtpResponse> {
+  return apiRequest<VerifyOtpResponse>(
+    "/api/auth/admin/forgot-password/verify-otp",
+    {
+      method: "POST",
+      body: { email, otp },
+    }
+  );
+}

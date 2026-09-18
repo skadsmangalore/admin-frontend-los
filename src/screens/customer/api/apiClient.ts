@@ -105,6 +105,27 @@ export async function apiRequest<T>(
     throw new ApiUnavailableError(`Could not reach the API at ${url}.`);
   }
 
+const publicAuthPaths = [
+  "/api/auth/admin/signin",
+  "/api/auth/admin/signup",
+  "/api/auth/admin/verify-otp",
+  "/api/auth/admin/signup/resend-otp",
+  "/api/auth/admin/forgot-password",
+  "/api/auth/admin/reset-password",
+];
+  const isPublicAuthPath = publicAuthPaths.some((publicPath) =>
+    path.startsWith(publicPath),
+  );
+
+  if (response.status === 401 && !isPublicAuthPath) {
+    localStorage.removeItem("authSession");
+
+    window.dispatchEvent(new Event("auth:logout"));
+
+    throw new ApiError(401, {
+      message: "Session expired. Please log in again.",
+    });
+  }
   if (opts.expectBlob) {
     if (!response.ok) {
       const text = await response.text().catch(() => "");

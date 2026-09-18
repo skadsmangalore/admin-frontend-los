@@ -1,4 +1,5 @@
-import type { Customer, LoanApplication, AuditLog, } from './types'
+import type { Customer } from './screens/customer/customer.types'
+import type { LoanProduct, LoanApplication, AuditLog, Branch } from './types'
 
 // Kept only as historical design/reference data. Customer Management must not
 // consume this collection; live records are provided by the Customer API.
@@ -42,7 +43,7 @@ export const CUSTOMERS: Customer[] = [
     ],
   },
   {
-    id: 'C003', type: 'Organisation', status: 'Active', source: 'Web Portal',
+    id: 'C003', type: 'Organisation', status: 'Active', source: 'Branch',
     createdAt: '2026-07-21', createdBy: 'SYSTEM',
     name: 'Suresh Textiles Pvt Ltd', dob: '2008-04-01', pan: 'CCCCT9012M', aadhaar: 'N/A',
     mobile: '9840556677', email: 'accounts@sureshtextiles.in',
@@ -57,7 +58,7 @@ export const CUSTOMERS: Customer[] = [
     ],
     activity: [
       { id: 'AC005', date: '2026-07-23', description: 'GST and incorporation documents verified', actor: 'pradeep.nair' },
-      { id: 'AC006', date: '2026-07-21', description: 'Customer registered via Web Portal', actor: 'Web Portal sync' },
+      { id: 'AC006', date: '2026-07-21', description: 'Customer registered via Branch', actor: 'Branch staff' },
     ],
   },
   {
@@ -77,7 +78,7 @@ export const CUSTOMERS: Customer[] = [
     ],
   },
   {
-    id: 'C005', type: 'Individual', status: 'Active', source: 'Agent/DSA',
+    id: 'C005', type: 'Individual', status: 'Active', source: 'Consumer App',
     createdAt: '2026-04-30', createdBy: 'sunita.rao',
     name: 'Vikram Patel', dob: '1980-01-18', gender: 'Male', pan: 'EEEPV7890P', aadhaar: 'XXXX-XXXX-8890',
     mobile: '9825098765', email: 'vikram.patel@gmail.com',
@@ -96,7 +97,7 @@ export const CUSTOMERS: Customer[] = [
     ],
   },
   {
-    id: 'C006', type: 'Individual', status: 'Active', source: 'Web Portal',
+    id: 'C006', type: 'Individual', status: 'Active', source: 'Branch',
     createdAt: '2026-08-10', createdBy: 'SYSTEM',
     name: 'Manoj Kumar', dob: '1995-09-09', gender: 'Male', pan: 'FFFPK2345Q', aadhaar: 'XXXX-XXXX-1156',
     mobile: '9440123456', email: 'manoj.kumar@gmail.com',
@@ -108,11 +109,11 @@ export const CUSTOMERS: Customer[] = [
       { id: 'D010', type: 'PAN', reference: "https://example.com/incorporation.pdf", status: 'Pending', uploadedDate: '2026-08-08' },
     ],
     activity: [
-      { id: 'AC010', date: '2026-08-10', description: 'Customer registered via Web Portal — awaiting KYC', actor: 'Web Portal sync' },
+      { id: 'AC010', date: '2026-08-10', description: 'Customer registered via Branch — awaiting KYC', actor: 'Branch staff' },
     ],
   },
   {
-    id: 'C007', type: 'Individual', status: 'Active', source: 'Employee',
+    id: 'C007', type: 'Individual', status: 'Active', source: 'Branch',
     createdAt: '2026-05-05', createdBy: 'ravi.shankar',
     name: 'Deepak Verma', dob: '1988-12-25', gender: 'Male', pan: 'GGGPV6789R', aadhaar: 'XXXX-XXXX-6634',
     mobile: '9811234567', email: 'deepak.verma@gmail.com',

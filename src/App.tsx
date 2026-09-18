@@ -45,20 +45,37 @@ interface PrefillCustomer {
   email: string;
 }
 
+function getJwtExpiry(token: string): number | null {
+  try {
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart) return null;
+
+    const base64 = payloadPart
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(Math.ceil(payloadPart.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(base64)) as { exp?: unknown };
+
+    return typeof payload.exp === "number" ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 interface ScreenContentProps {
-  screen: Screen | "dashboard";
-  pendingCustomer: PrefillCustomer | null;
-  onStartNewApplication: (customer: PrefillCustomer) => void;
-  onConsumeInitialCustomer: () => void;
-
-  // Same navigation function used by Sidebar
-  onNavigate: (screen: Screen | "dashboard") => void;
-
-  pendingCustomerViewId: string | null;
-  onConsumePendingCustomerViewId: () => void;
-  onNavigateToCustomerCreation: () => void;
-  onViewCustomer: (id: string) => void;
-  customerReturnScreen: Screen | "dashboard";
+  screen: Screen | 'dashboard'
+  pendingCustomer: PrefillCustomer | null
+  onStartNewApplication: (customer: PrefillCustomer) => void
+  onConsumeInitialCustomer: () => void
+  onNavigate: (screen: Screen | 'dashboard') => void
+  pendingCustomerViewId: string | null
+  onConsumePendingCustomerViewId: () => void
+  onNavigateToCustomerCreation: () => void
+  onViewCustomer: (id: string) => void
+  customerReturnScreen: Screen | 'dashboard'
+  onNavigateToKyc: (customerId: string) => void
+  pendingKycCustomerId: string | null
+  onConsumePendingKycCustomerId: () => void
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,6 +93,9 @@ function ScreenContent({
   onNavigateToCustomerCreation,
   onViewCustomer,
   customerReturnScreen,
+  onNavigateToKyc,
+  pendingKycCustomerId,
+  onConsumePendingKycCustomerId,
 }: ScreenContentProps) {
   switch (screen) {
     // ─────────────────────────────────────────────
@@ -104,8 +124,8 @@ function ScreenContent({
         />
       );
 
-    case "onboarding-requests":
-      return <OnboardingRequests onViewCustomer={onViewCustomer} />;
+    case 'onboarding-requests':
+      return <OnboardingRequests onViewCustomer={onViewCustomer} onNavigateToKyc={onNavigateToKyc} />
 
     case "customer-details":
       return (
@@ -123,8 +143,8 @@ function ScreenContent({
     // KYC & EKYC
     // ─────────────────────────────────────────────
 
-    case "kyc-ekyc":
-      return <KYCScreen />;
+    case 'kyc-ekyc':
+      return <KYCScreen initialCustomerId={pendingKycCustomerId} onConsumeInitialCustomerId={onConsumePendingKycCustomerId} />
 
     // ─────────────────────────────────────────────
     // LOAN PRODUCT MASTER
@@ -274,9 +294,12 @@ export default function App() {
   const [pendingCustomer, setPendingCustomer] =
     useState<PrefillCustomer | null>(null);
 
-  const [pendingCustomerViewId, setPendingCustomerViewId] = useState<
-    string | null
-  >(null);
+  const [pendingCustomerViewId, setPendingCustomerViewId] =
+    useState<string | null>(null)
+
+  // Customer pre-selected in the KYC module when navigated from Onboarding.
+  const [pendingKycCustomerId, setPendingKycCustomerId] =
+    useState<string | null>(null)
 
   // Screen the user was on right before opening a customer's profile, so
   // Customer Details' Back button can return them there (e.g. Onboarding
@@ -300,8 +323,13 @@ export default function App() {
       try {
         const parsedSession = JSON.parse(savedSession) as AuthSession;
 
-        // Check if session has expired
-        if (new Date(parsedSession.expiresAt) > new Date()) {
+        // The backend JWT is authoritative. Do not restore a session with a
+        // missing, malformed, or expired access token.
+        const tokenExpiresAt = parsedSession.accessToken
+          ? getJwtExpiry(parsedSession.accessToken)
+          : null;
+
+        if (tokenExpiresAt && tokenExpiresAt > Date.now()) {
           setSession(parsedSession);
           setAuthState("dashboard");
         } else {
@@ -317,6 +345,20 @@ export default function App() {
     } else {
       setAuthState("landing");
     }
+  }, []);
+
+  useEffect(() => {
+    const handleAuthLogout = () => {
+      setSession(null);
+      setAuthState("landing");
+      setScreen("dashboard");
+    };
+
+    window.addEventListener("auth:logout", handleAuthLogout);
+
+    return () => {
+      window.removeEventListener("auth:logout", handleAuthLogout);
+    };
   }, []);
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -346,6 +388,9 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   function handleLoginSuccess(account?: AdminAuthResponse) {
+    const tokenExpiresAt = account?.token
+      ? getJwtExpiry(account.token)
+      : null;
     const session: AuthSession = {
       userId: account?.id ?? "USR001",
       email: account?.email ?? "officer@bank.com",
@@ -355,7 +400,7 @@ export default function App() {
       accessToken: account?.token ?? "",
       tokenType: "Bearer",
       createdAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(tokenExpiresAt ?? Date.now()).toISOString(),
       lastActivityAt: new Date().toISOString(),
       isEmailVerified: true,
       isMfaVerified: !account,
@@ -451,9 +496,17 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────────
 
   function handleViewCustomer(id: string) {
-    setCustomerReturnScreen(screen);
-    setPendingCustomerViewId(id);
-    setScreen("customer-details");
+    setCustomerReturnScreen(screen)
+    setPendingCustomerViewId(id)
+    setScreen('customer-details')
+  }
+
+  // Navigate to KYC module with a specific customer pre-selected.
+  // Called from Onboarding Requests when the user clicks Verify on a
+  // Rejected customer (only Rejected customers can be re-verified).
+  function handleNavigateToKyc(customerId: string) {
+    setPendingKycCustomerId(customerId)
+    setScreen('kyc-ekyc')
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -630,6 +683,11 @@ export default function App() {
               }
               onViewCustomer={handleViewCustomer}
               customerReturnScreen={customerReturnScreen}
+              onNavigateToKyc={handleNavigateToKyc}
+              pendingKycCustomerId={pendingKycCustomerId}
+              onConsumePendingKycCustomerId={() =>
+                setPendingKycCustomerId(null)
+              }
             />
           </main>
         </div>

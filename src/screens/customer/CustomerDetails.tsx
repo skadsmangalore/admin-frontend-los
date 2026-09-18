@@ -1,36 +1,85 @@
-import { useState, useMemo, useEffect } from 'react'
-import { Search, ArrowLeft, Plus, LayoutDashboard, List as ListIcon } from 'lucide-react'
-import type { Customer, CustomerSource, EmploymentType, Gender, LoanApplication, Screen } from '../../types'
+import { useEffect,useState, useMemo } from 'react'
+import { Search, ArrowLeft, Plus, LayoutDashboard, List as ListIcon, Upload } from 'lucide-react'
+import { CUSTOMERS, LOAN_APPLICATIONS } from '../../data'
+import type { Customer, CustomerActiveStatus, CustomerSource, EmploymentType, Gender, KYCStatus } from './customer.types'
+import type { Screen } from '../../types'
 import {
   KYC_STATUS_COLOR, DOCUMENT_STATUS_COLOR, ACTIVE_STATUS_COLOR, SOURCE_COLOR,
-  STATES, EMPLOYMENT_TYPES, GENDERS,
+  STATES, GENDERS,
   formatCurrency, netAvailableIncome, validateMobile, validateEmail, validatePincode,
 } from './customerConstants'
 import { Badge, Pagination, DataToolbar, StatusToggleBadge, StatusChangeModal } from './customerUI'
-import { downloadBlob } from './customerIO'
+import { customersToCSV, downloadCSV, downloadBlob, parseCustomersCSV } from './customerIO'
 import {
-  fetchCustomers, importCustomersFile, exportCustomers,
+  fetchCustomers, fetchCustomerById, importCustomersFile, exportCustomers,
+  downloadCustomerDocument, uploadCustomerDocument,
   updateCustomer as updateCustomerApi, addCustomerActivity as addCustomerActivityApi,
-  type CustomerListQuery,
+  ApiUnavailableError, isBackendConfigured, type CustomerListQuery,
 } from './api/customerApi'
 import { useAppSelector, useAppDispatch } from '../../store/hooks'
-import { customersSet, customersAdded, customerUpdated } from '../../store/customersSlice'
+import { customersSet, customersAdded, customerUpdated, customerActivityAdded } from '../../store/customersSlice'
 
 const PAGE_SIZE = 10
 const PROFILE_TABS = ['Overview', 'Applications', 'KYC', 'Documents', 'Employment', 'Financial', 'Account', 'Activity'] as const
+const EMPLOYMENT_TYPE_OPTIONS: EmploymentType[] = ['Salaried', 'Self-Employed', 'Business', 'Professional', 'Pensioner', 'Other']
+// Mirrors CustomerCreation's DOC_TYPE_OPTIONS / ENTITY_DOC_TYPE_OPTIONS so a
+// document added later from this screen offers the same picklist as one
+// added during onboarding.
+const DOCUMENT_TYPE_OPTIONS = [
+  'Identity Proof', 'Address Proof', 'PAN Card', 'Aadhaar Card', 'Driving Licence',
+  'Passport', 'Voter ID', 'Income Proof', 'Salary Slip', 'Bank Statement',
+  'ITR / Income Tax Return', 'Photograph', 'Employment Proof', 'Business Proof',
+  'Signature', 'Other Supporting Document',
+]
+const ENTITY_DOCUMENT_TYPE_OPTIONS = [
+  'Entity PAN', 'Certificate of Incorporation', 'Certificate of Registration',
+  'GST Registration Certificate', 'Partnership Deed', 'LLP Agreement',
+  'Memorandum of Association (MOA)', 'Articles of Association (AOA)', 'Trust Deed',
+  'Society Registration Certificate', 'Business Address Proof', 'Registered Office Proof',
+  'Board Resolution / Authorisation', 'Authorised Signatory Proof', 'Director / Partner KYC',
+  'Beneficial Owner KYC', 'GST Certificate', 'Income Tax Return', 'Financial Statements',
+  'Bank Statement', 'Business Licence', 'Photograph', 'Signature', 'Other Supporting Document',
+]
+const MAX_DOCUMENT_SIZE = 5 * 1024 * 1024 // 5 MB — matches CustomerCreation's limit
+const ALLOWED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+const ALLOWED_DOCUMENT_EXTENSIONS = '.pdf,.jpg,.jpeg,.png,.webp'
+
+
+function positiveNumberInput(e: React.ChangeEvent<HTMLInputElement>, setter: (value: string) => void) {
+  const value = e.target.value.replace(/[^0-9.]/g, '')
+  const parts = value.split('.')
+  setter(parts.length > 1 ? `${parts[0]}.${parts.slice(1).join('')}` : value)
+}
+
+function blockNegativeNumberKeys(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (['-', '+', 'e', 'E'].includes(e.key)) e.preventDefault()
+}
+
 type ProfileTab = typeof PROFILE_TABS[number]
+
+
+type CustomerFilter = {
+  value: string
+  set: (value: string) => void
+  options: string[]
+  label: string
+}
+
+
 
 interface CustomerDetailsProps {
   initialCustomerId?: string | null
   onConsumeInitialCustomerId?: () => void
   onNavigateToCreation?: () => void
-  onCreateApplicationFor?: (customer: { id: string; name: string; pan: string; mobile: string; email: string }) => void
-  /** Screen the user was on immediately before navigating here (e.g. via
-   * "View Profile" from Onboarding Requests). Used so the profile's Back
-   * button can return to that screen instead of just this module's own list. */
-  returnScreen?: Screen | 'dashboard'
-  /** Same navigation function the Sidebar uses (App.tsx's setScreen). */
-  onNavigate?: (screen: Screen | 'dashboard') => void
+  onCreateApplicationFor?: (customer: {
+    id: string
+    name: string
+    pan: string
+    mobile: string
+    email: string
+  }) => void
+  returnScreen?: Screen | "dashboard"
+  onNavigate?: (screen: Screen | "dashboard") => void
 }
 
 export default function CustomerDetails({
@@ -38,14 +87,16 @@ export default function CustomerDetails({
   returnScreen, onNavigate,
 }: CustomerDetailsProps) {
   const dispatch = useAppDispatch()
-  // Customer records are loaded only from the Customer API into Redux.
+  // Reactive list from the Redux store (single source of truth shared with
+  // CustomerCreation/OnboardingRequests), kept in sync with the shared
+  // data.ts CUSTOMERS array so KYC.tsx etc. keep working unchanged.
+  
   const customers = useAppSelector((s) => s.customers.items)
   const [view, setView] = useState<'dashboard' | 'list'>('list')
   const [selectedId, setSelectedId] = useState<string | null>(initialCustomerId ?? null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('Overview')
   // Status-change modal opened from a row in the list table (as opposed to
   // the one opened from inside a customer's own profile).
-  const [statusModalCustomerId, setStatusModalCustomerId] = useState<string | null>(null)
 
   // Whether this mount was opened directly at a customer's profile from
   // another screen (e.g. Onboarding Requests' "View Profile"), fixed for
@@ -53,10 +104,10 @@ export default function CustomerDetails({
   const [openedExternally] = useState<boolean>(!!initialCustomerId)
 
   // consume the "open this customer directly" signal from other sub-modules once
-  useState(() => { if (initialCustomerId) onConsumeInitialCustomerId?.() })
+  useEffect(() => { if (initialCustomerId) onConsumeInitialCustomerId?.() }, [initialCustomerId, onConsumeInitialCustomerId])
 
   // ── List filters/search/pagination state ─────────────────────────────────────
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState('All')
   const [sourceFilter, setSourceFilter] = useState('All')
   const [kycFilter, setKycFilter] = useState('All')
@@ -64,12 +115,17 @@ export default function CustomerDetails({
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [page, setPage] = useState(1)
+  const [statusModalCustomerId, setStatusModalCustomerId] = useState<string | null>(null)
 
-  const selected = customers.find((c) => c.id === selectedId) ?? null
+  const selected = customers.find((c: Customer) => c.id === selectedId) ?? null
 
   // ── Refresh / Import / Export ─────────────────────────────────────────────────
+  // usingLocalData starts true whenever no backend is configured at all (the
+  // common case until Spring Boot exists) so the toolbar can say so plainly
+  // rather than silently pretending everything's live.
   const [refreshing, setRefreshing] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [usingLocalData, setUsingLocalData] = useState(!isBackendConfigured())
   const [dataError, setDataError] = useState('')
 
   function currentListQuery(): CustomerListQuery {
@@ -89,17 +145,32 @@ export default function CustomerDetails({
     setRefreshing(true)
     setDataError('')
     try {
-      const response = await fetchCustomers({ ...currentListQuery(), page: 1, pageSize: 1000 })
+      const response = await fetchCustomers(currentListQuery())
       dispatch(customersSet(response.items))
+      setUsingLocalData(false)
     } catch (err) {
-      setDataError(err instanceof Error ? err.message : 'Could not refresh the customer list.')
+      // No backend yet, or it's unreachable right now - fall back to
+      // re-syncing from the local/mock source array so Refresh still does
+      // something useful today. A real ApiError (backend up but rejected
+      // the request) surfaces to the user instead of failing silently.
+      if (err instanceof ApiUnavailableError) {
+        dispatch(customersSet([...CUSTOMERS]))
+        setUsingLocalData(true)
+      } else {
+        setDataError(err instanceof Error ? err.message : 'Could not refresh the customer list.')
+      }
     } finally {
       setPage(1)
       setRefreshing(false)
     }
   }
 
-  useEffect(() => { void handleRefresh() }, [])
+  // Load the authoritative customer list from the server as soon as this
+  // screen opens, instead of waiting for the user to click Refresh.
+  useEffect(() => {
+    void handleRefresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function handleExport() {
     setExporting(true)
@@ -108,48 +179,108 @@ export default function CustomerDetails({
       const blob = await exportCustomers(currentListQuery())
       downloadBlob(`customers-${new Date().toISOString().slice(0, 10)}.csv`, blob)
     } catch (err) {
-      setDataError(err instanceof Error ? err.message : 'Could not export the customer list.')
+      if (err instanceof ApiUnavailableError) {
+        const rows = filtered.length > 0 ? filtered : customers
+        downloadCSV(`customers-${new Date().toISOString().slice(0, 10)}.csv`, customersToCSV(rows))
+      } else {
+        setDataError(err instanceof Error ? err.message : 'Could not export the customer list.')
+      }
     } finally {
       setExporting(false)
     }
   }
 
   async function handleImportFile(file: File) {
-    const response = await importCustomersFile(file)
-    if (response.importedCount > 0) dispatch(customersAdded(response.imported))
-    return { importedCount: response.importedCount, skipped: response.skipped }
+    try {
+      const response = await importCustomersFile(file)
+      if (response.importedCount > 0) {
+        CUSTOMERS.push(...response.imported)
+        dispatch(customersAdded(response.imported))
+      }
+      return { importedCount: response.importedCount, skipped: response.skipped }
+    } catch (err) {
+      if (!(err instanceof ApiUnavailableError)) throw err // real backend validation error - surface it as-is
+      const text = await file.text()
+      const nextIdStart = customers.length + 1
+      const { imported, skipped } = parseCustomersCSV(text, customers, nextIdStart)
+      if (imported.length > 0) {
+        CUSTOMERS.push(...imported)
+        dispatch(customersAdded(imported))
+      }
+      return { importedCount: imported.length, skipped }
+    }
   }
 
-  function updateCustomer(id: string, patch: Partial<Customer>) {
-    updateCustomerApi(id, patch)
-      .then((updated) => dispatch(customerUpdated({ id, patch: updated })))
-      .catch((err) => setDataError(err instanceof Error ? err.message : 'Could not save the change to the server.'))
+  async function updateCustomer(id: string, patch: Partial<Customer>) {
+    // Optimistic local update keeps the UI responsive while the API request runs.
+    const stamped = { ...patch, updatedAt: new Date().toISOString().slice(0, 10), updatedBy: 'CURRENT_USER' }
+    dispatch(customerUpdated({ id, patch: stamped }))
+    const idx = CUSTOMERS.findIndex((c) => c.id === id)
+    if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], ...stamped }
+
+    try {
+      const updated = await updateCustomerApi(id, patch)
+      // The server response is authoritative: replace the optimistic record
+      // with the complete updated Customer returned by Spring Boot.
+      dispatch(customerUpdated({ id, patch: updated }))
+      const serverIdx = CUSTOMERS.findIndex((c) => c.id === id)
+      if (serverIdx !== -1) CUSTOMERS[serverIdx] = updated
+    } catch (err) {
+      if (err instanceof ApiUnavailableError) return
+      setDataError(err instanceof Error ? err.message : 'Could not save the change to the server.')
+      // Re-sync the affected record after a real server error so the UI does
+      // not keep an optimistic value that cannot be persisted.
+      try {
+        const refreshed = await fetchCustomerById(id)
+        dispatch(customerUpdated({ id, patch: refreshed }))
+        const refreshIdx = CUSTOMERS.findIndex((c) => c.id === id)
+        if (refreshIdx !== -1) CUSTOMERS[refreshIdx] = refreshed
+      } catch (refreshErr) {
+        if (!(refreshErr instanceof ApiUnavailableError)) {
+          setDataError(refreshErr instanceof Error ? refreshErr.message : 'Could not refresh the customer after save failure.')
+        }
+      }
+    }
   }
 
-  function addActivity(id: string, description: string) {
-    addCustomerActivityApi(id, description)
-      .then((updated) => dispatch(customerUpdated({ id, patch: updated })))
-      .catch((err) => setDataError(err instanceof Error ? err.message : 'Could not save the activity entry to the server.'))
+  async function addActivity(id: string, description: string) {
+    try {
+      const updated = await addCustomerActivityApi(id, description)
+      // Replace the local optimistic activity with the complete server record,
+      // including server-generated id/date/actor.
+      dispatch(customerUpdated({ id, patch: updated }))
+      const idx = CUSTOMERS.findIndex((c) => c.id === id)
+      if (idx !== -1) CUSTOMERS[idx] = updated
+    } catch (err) {
+      if (err instanceof ApiUnavailableError) {
+        const entry = { id: `AC-${id}-${Date.now()}`, date: new Date().toISOString().slice(0, 10), description, actor: 'CURRENT_USER' }
+        dispatch(customerActivityAdded({ id, entry }))
+        const idx = CUSTOMERS.findIndex((c) => c.id === id)
+        if (idx !== -1) CUSTOMERS[idx] = { ...CUSTOMERS[idx], activity: [...CUSTOMERS[idx].activity, entry] }
+        return
+      }
+      setDataError(err instanceof Error ? err.message : 'Could not save the activity entry to the server.')
+    }
   }
+
+  // ── Dashboard metrics ──────────────────────────────────────────────────────────
   const metrics = useMemo(() => {
     const total = customers.length
-    const active = customers.filter((c) => c.status === 'Active').length
+    const active = customers.filter((c: Customer) => c.status === 'Active').length
     const inactive = total - active
-    const individual = customers.filter((c) => c.type === 'Individual').length
+    const individual = customers.filter((c: Customer) => c.type === 'Individual').length
     const organisation = total - individual
-    const manual = customers.filter((c) => c.source !== 'Consumer App').length
+    const manual = customers.filter((c: Customer) => c.source !== 'Consumer App').length
     const viaApp = total - manual
-    const kycPending = customers.filter((c) => c.kycStatus === 'Pending' || c.kycStatus === 'In Review').length
-    const kycVerified = customers.filter((c) => c.kycStatus === 'Verified').length
-    // Loan applications will be provided by the Loan Application API; do not
-    // display sample records from src/data.ts in Customer Management.
-    const withApplications = 0
+    const kycPending = customers.filter((c: Customer) => c.kycStatus === 'Pending' || c.kycStatus === 'In Review').length
+    const kycVerified = customers.filter((c: Customer) => c.kycStatus === 'Verified').length
+    const withApplications = customers.filter((c: Customer) => LOAN_APPLICATIONS.some((a) => a.customerId === c.id)).length
 
     const sourceCounts: Record<string, number> = {}
-    customers.forEach((c) => { sourceCounts[c.source] = (sourceCounts[c.source] ?? 0) + 1 })
+    customers.forEach((c: Customer) => { sourceCounts[c.source] = (sourceCounts[c.source] ?? 0) + 1 })
 
     const monthCounts: Record<string, number> = {}
-    customers.forEach((c) => {
+    customers.forEach((c: Customer) => {
       const m = c.createdAt.slice(0, 7)
       monthCounts[m] = (monthCounts[m] ?? 0) + 1
     })
@@ -159,59 +290,94 @@ export default function CustomerDetails({
   }, [customers])
 
   // ── Filtered + paginated list ───────────────────────────────────────────────
-  const filtered = useMemo(() => {
-    return customers.filter((c) => {
-      if (typeFilter !== 'All' && c.type !== typeFilter) return false
-      if (sourceFilter !== 'All' && c.source !== sourceFilter) return false
-      if (kycFilter !== 'All' && c.kycStatus !== kycFilter) return false
-      if (statusFilter !== 'All' && c.status !== statusFilter) return false
-      if (dateFrom && c.createdAt < dateFrom) return false
-      if (dateTo && c.createdAt > dateTo) return false
-      if (search) {
-        const q = search.toLowerCase()
-        const matches = c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || c.pan.toLowerCase().includes(q) ||
-          c.mobile.includes(q) || c.email.toLowerCase().includes(q) || (c.consumerAppCustomerId ?? '').toLowerCase().includes(q)
-        if (!matches) return false
-      }
-      return true
-    })
-  }, [customers, search, typeFilter, sourceFilter, kycFilter, statusFilter, dateFrom, dateTo])
+const filtered = useMemo(() => {
+  return customers.filter((customer: Customer) => {
+    if (typeFilter !== "All" && customer.type !== typeFilter) return false
+    if (sourceFilter !== "All" && customer.source !== sourceFilter) return false
+    if (kycFilter !== "All" && customer.kycStatus !== kycFilter) return false
+    if (statusFilter !== "All" && customer.status !== statusFilter) return false
+    if (dateFrom && customer.createdAt < dateFrom) return false
+    if (dateTo && customer.createdAt > dateTo) return false
 
+    if (search.trim()) {
+      const query = search.toLowerCase().trim()
+
+      const searchableValues = [
+        customer.id,
+        customer.name,
+        customer.memberId,
+        customer.membershipNumber,
+        customer.pan,
+        customer.aadhaar,
+        customer.mobile,
+        customer.email,
+      ]
+
+      const matches = searchableValues.some(
+        (value) =>
+          value != null &&
+          value.toString().toLowerCase().includes(query)
+      )
+
+      if (!matches) return false
+    }
+
+    return true
+  })
+}, [
+  customers,
+  search,
+  typeFilter,
+  sourceFilter,
+  kycFilter,
+  statusFilter,
+  dateFrom,
+  dateTo,
+])
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageSafe = Math.min(page, totalPages)
-  const pageItems = filtered.slice((pageSafe - 1) * PAGE_SIZE, pageSafe * PAGE_SIZE)
-
-  function openProfile(id: string) {
+  const pageItems = filtered.slice(
+    (pageSafe - 1) * PAGE_SIZE,
+    pageSafe * PAGE_SIZE,
+  )
+    function openProfile(id: string) {
     setSelectedId(id)
-    setProfileTab('Overview')
+    setProfileTab("Overview")
   }
-
   // ═══════════════════════════════════════════════════════════════════════════
   // PROFILE VIEW
   // ═══════════════════════════════════════════════════════════════════════════
   if (selected) {
-    const apps: LoanApplication[] = []
-    return (
-      <CustomerProfile
-        customer={selected}
-        applications={apps}
-        activeTab={profileTab}
-        onTabChange={setProfileTab}
-        onBack={() => {
-          setSelectedId(null)
-          // If we landed straight on this profile from another screen
-          // (Onboarding Requests, Customer Creation, ...), Back should
-          // return there instead of stopping at this module's own list.
-          if (openedExternally && returnScreen && returnScreen !== 'customer-details') {
-            onNavigate?.(returnScreen)
-          }
-        }}
-        onUpdate={(patch) => updateCustomer(selected.id, patch)}
-        onActivity={(desc) => addActivity(selected.id, desc)}
-        onCreateApplication={() => onCreateApplicationFor?.({ id: selected.id, name: selected.name, pan: selected.pan, mobile: selected.mobile, email: selected.email })}
-      />
-    )
-  }
+    const apps = LOAN_APPLICATIONS.filter((a) => a.customerId === selected.id)
+     return (
+  <CustomerProfile
+    customer={selected}
+    applications={apps}
+    activeTab={profileTab}
+    onTabChange={setProfileTab}
+    onBack={() => {
+      setSelectedId(null)
+
+      if (openedExternally && returnScreen && returnScreen !== "customer-details") {
+        onNavigate?.(returnScreen)
+      }
+    }}
+    onUpdate={(patch) => updateCustomer(selected.id, patch)}
+    onActivity={(description) => addActivity(selected.id, description)}
+    onCreateApplication={() =>
+      onCreateApplicationFor?.({
+        id: selected.id,
+        name: selected.name,
+        pan: selected.pan,
+        mobile: selected.mobile,
+        email: selected.email,
+      })
+    }
+  />
+ )
+}
+
+  
 
   // ═══════════════════════════════════════════════════════════════════════════
   // DASHBOARD + LIST VIEW
@@ -256,23 +422,36 @@ export default function CustomerDetails({
         <DashboardView metrics={metrics} />
       ) : (
         <>
-          <div className="px-6 py-3 flex items-center gap-2 flex-wrap" style={{ borderBottom: '1px solid #1a2030' }}>
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded flex-1 min-w-[260px]" style={{ background: '#0e1520', border: '1px solid #1a2030' }}>
-              <Search size={13} color="#3a5060" />
-              <input
-                placeholder="Search by Customer ID, Consumer App ID, Name, PAN, Mobile or Email"
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1) }}
-                className="bg-transparent outline-none text-[11px] font-mono flex-1"
-                style={{ color: '#c8d8e8' }}
-              />
-            </div>
-            {[
+          
+
+          <div className="px-6 py-3 flex items-center gap-2 flex-wrap" style={{ borderBottom: '2px solid #1a2030' }}>
+            <div
+              className="flex rounded overflow-hidden flex-1 min-w-[400px]  w-[500px]"
+              style={{ border: "1px solid #1a2030" }}
+            >
+              <div
+                className="flex items-center gap-3 px-4 py-1.5 flex-1"
+                style={{ background: "#0e1520" }}
+              >
+                <Search size={13} color="#3a5060" />
+                <input
+                  placeholder="Search by Customer ID, Name, Member ID, Membership No., PAN, Aadhaar, Mobile, Email..."
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value)
+                    setPage(1)
+                  }}
+                  className="bg-transparent outline-none text-[11px] font-mono flex-1"
+                  style={{ color: "#c8d8e8" }}
+                />
+              </div>
+        </div>
+            {([
               { value: typeFilter, set: setTypeFilter, options: ['All', 'Individual', 'Organisation'], label: 'Type' },
               { value: sourceFilter, set: setSourceFilter, options: ['All', 'Branch', 'Consumer App'], label: 'Source' },
-              { value: kycFilter, set: setKycFilter, options: ['All', 'Pending', 'In Review', 'Verified', 'Rejected', 'Expired'], label: 'KYC' },
-              { value: statusFilter, set: setStatusFilter, options: ['All', 'Active', 'Inactive'], label: 'Status' },
-            ].map((f) => (
+              { value: kycFilter, set: setKycFilter, options: ['All', 'Pending', 'In Review', 'Verified', 'Rejected',], label: 'KYC' },
+              { value: statusFilter, set: setStatusFilter, options: ['All', 'Active', 'Inactive', 'Pending KYC'], label: 'Status' },
+              ] satisfies CustomerFilter[]).map((f) => (
               <select
                 key={f.label}
                 value={f.value}
@@ -294,6 +473,7 @@ export default function CustomerDetails({
               onImportFile={handleImportFile}
               refreshing={refreshing}
               exporting={exporting}
+              usingLocalData={usingLocalData}
               dataError={dataError}
               onDismissError={() => setDataError('')}
             />
@@ -308,14 +488,14 @@ export default function CustomerDetails({
               <table className="w-full text-[11px]">
                 <thead className="sticky top-0" style={{ background: '#0a0f1a' }}>
                   <tr style={{ borderBottom: '1px solid #1a2030' }}>
-                    {['Customer', 'Customer ID', 'Type', 'Source', 'KYC', 'Status', 'Applications', 'Last Updated', ''].map((h) => (
+                    {['Customer ID', 'Name', 'Member ID', 'Membership No.', 'Branch', 'Aadhaar', 'Type', 'Source', 'KYC', 'Status', 'Applications', 'Last Updated', ''].map((h) => (
                       <th key={h} className="text-left px-4 py-2 text-[9px] font-mono uppercase tracking-wider whitespace-nowrap" style={{ color: '#3a5060' }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {pageItems.map((c) => {
-                    const appCount = 0
+                  {pageItems.map((c: Customer) => {
+                    const appCount = LOAN_APPLICATIONS.filter((a) => a.customerId === c.id).length
                     return (
                       <tr
                         key={c.id}
@@ -323,15 +503,19 @@ export default function CustomerDetails({
                         style={{ borderBottom: '1px solid #0e1520' }}
                         onClick={() => openProfile(c.id)}
                       >
-                        <td className="px-4 py-2.5 font-medium" style={{ color: '#c8d8e8' }}>{c.name}</td>
                         <td className="px-4 py-2.5 font-mono" style={{ color: '#5ba3ff' }}>{c.id}</td>
+                        <td className="px-4 py-2.5 font-medium" style={{ color: '#c8d8e8' }}>{c.name}</td>
+                        <td className="px-4 py-2.5 font-mono" style={{ color: '#8c9bab' }}>{c.memberId ?? '—'}</td>
+                        <td className="px-4 py-2.5 font-mono" style={{ color: '#8c9bab' }}>{c.membershipNumber ?? '—'}</td>
+                        <td className="px-4 py-2.5" style={{ color: '#8c9bab' }}>{c.registeredBranch ?? '—'}</td>
+                        <td className="px-4 py-2.5 font-mono" style={{ color: '#8c9bab' }}>{c.aadhaar || '—'}</td>
                         <td className="px-4 py-2.5" style={{ color: '#8c9bab' }}>{c.type}</td>
-                        <td className="px-4 py-2.5"><Badge label={c.source} color={SOURCE_COLOR[c.source]} /></td>
-                        <td className="px-4 py-2.5"><Badge label={c.kycStatus} color={KYC_STATUS_COLOR[c.kycStatus]} /></td>
+                        <td className="px-4 py-2.5"><Badge label={c.source} color={SOURCE_COLOR[c.source as CustomerSource]} /></td>
+                        <td className="px-4 py-2.5"><Badge label={c.kycStatus} color={KYC_STATUS_COLOR[c.kycStatus as KYCStatus]} /></td>
                         <td className="px-4 py-2.5">
                           <StatusToggleBadge
                             label={c.status}
-                            color={ACTIVE_STATUS_COLOR[c.status]}
+                            color={ACTIVE_STATUS_COLOR[c.status as CustomerActiveStatus]}
                             title="Click to change Active / Inactive status"
                             onClick={(e) => { e.stopPropagation(); setStatusModalCustomerId(c.id) }}
                           />
@@ -465,7 +649,7 @@ function DashboardView({ metrics }: { metrics: any }) {
 
 interface CustomerProfileProps {
   customer: Customer
-  applications: LoanApplication[]
+  applications: typeof LOAN_APPLICATIONS
   activeTab: ProfileTab
   onTabChange: (t: ProfileTab) => void
   onBack: () => void
@@ -474,7 +658,16 @@ interface CustomerProfileProps {
   onCreateApplication: () => void
 }
 
-function CustomerProfile({ customer, applications, activeTab, onTabChange, onBack, onUpdate, onActivity, onCreateApplication }: CustomerProfileProps) {
+function CustomerProfile({
+  customer,
+  applications,
+  activeTab,
+  onTabChange,
+  onBack,
+  onUpdate,
+  onActivity,
+  onCreateApplication,
+}: CustomerProfileProps) {
   const [showStatusModal, setShowStatusModal] = useState(false)
 
   return (
@@ -492,7 +685,12 @@ function CustomerProfile({ customer, applications, activeTab, onTabChange, onBac
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold" style={{ color: '#c8d8e8' }}>{customer.name}</h2>
-              <Badge label={customer.status} color={ACTIVE_STATUS_COLOR[customer.status]} />
+              <StatusToggleBadge
+              label={customer.status}
+              color={ACTIVE_STATUS_COLOR[customer.status]}
+              title="Click to change Active / Inactive status"
+              onClick={() => setShowStatusModal(true)}
+              />
             </div>
             <p className="text-[10px] font-mono mt-0.5" style={{ color: '#5ba3ff' }}>{customer.id}</p>
             <p className="text-[10px] font-mono mt-0.5" style={{ color: '#698199' }}>
@@ -512,28 +710,6 @@ function CustomerProfile({ customer, applications, activeTab, onTabChange, onBac
             >
               Create Application
             </button>
-            <div className="flex flex-col items-end gap-1">
-              <button
-                onClick={() => setShowStatusModal(true)}
-                title="Toggle Active / Inactive status"
-                className="flex items-center gap-2 px-3 py-1.5 text-[10px] font-mono rounded cursor-pointer transition-all duration-150 hover:opacity-80 hover:brightness-110"
-                style={{ background: '#1a2030', color: '#c8d8e8' }}
-              >
-                <span
-                  className="relative inline-block w-8 h-4 rounded-full shrink-0"
-                  style={{ background: customer.status === 'Active' ? '#22c55e' : '#3a5060' }}
-                >
-                  <span
-                    className="absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all"
-                    style={{ left: customer.status === 'Active' ? '18px' : '2px' }}
-                  />
-                </span>
-                {customer.status === 'Active' ? 'Active' : 'Inactive'}
-              </button>
-              <span className="text-[8px] font-mono text-right max-w-[220px]" style={{ color: '#3a5060' }}>
-                Placeholder: customers inactive for more than 12 months will automatically be marked Inactive.
-              </span>
-            </div>
           </div>
         </div>
 
@@ -558,22 +734,28 @@ function CustomerProfile({ customer, applications, activeTab, onTabChange, onBac
 
       <div className="flex-1 overflow-y-auto p-6">
         {activeTab === 'Overview' && <OverviewTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
-        {activeTab === 'Applications' && <ApplicationsTab applications={applications} onCreateApplication={onCreateApplication} />}
+        {activeTab === 'Applications' && <ApplicationsTab applications={applications} onCreateApplication={onCreateApplication} customerStatus={customer.status} />}
         {activeTab === 'KYC' && <KYCTab customer={customer} />}
-        {activeTab === 'Documents' && <DocumentsTab customer={customer} />}
+        {activeTab === 'Documents' && <DocumentsTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Employment' && <EmploymentTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Financial' && <FinancialTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Account' && <AccountTab customer={customer} />}
         {activeTab === 'Activity' && <ActivityTab customer={customer} />}
       </div>
-
-      {showStatusModal && (
+            {showStatusModal && (
         <StatusChangeModal
           customer={customer}
           onClose={() => setShowStatusModal(false)}
           onConfirm={(newStatus, reason) => {
-            onUpdate({ status: newStatus, statusReason: reason, statusChangedDate: new Date().toISOString().slice(0, 10), statusChangedBy: 'CURRENT_USER' })
-            onActivity(`Customer status changed to ${newStatus}${reason ? ` — ${reason}` : ''}`)
+            onUpdate({
+              status: newStatus,
+              statusReason: reason,
+              statusChangedDate: new Date().toISOString().slice(0, 10),
+              statusChangedBy: "CURRENT_USER",
+            })
+            onActivity(
+              `Status changed to ${newStatus}${reason ? ` — ${reason}` : ""}`,
+            )
             setShowStatusModal(false)
           }}
         />
@@ -587,6 +769,9 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
   const [editing, setEditing] = useState(false)
   const [mobile, setMobile] = useState(customer.mobile)
   const [email, setEmail] = useState(customer.email)
+  const [firstName, setFirstName] = useState(customer.firstName ?? '')
+  const [middleName, setMiddleName] = useState(customer.middleName ?? '')
+  const [lastName, setLastName] = useState(customer.lastName ?? '')
   const [gender, setGender] = useState<Gender | ''>(customer.gender ?? '')
   const [address, setAddress] = useState(customer.address)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -600,7 +785,7 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
     if (!address.city.trim()) e.city = 'City required'
     setErrors(e)
     if (Object.keys(e).length > 0) return
-    onUpdate({ mobile, email, gender: gender || undefined, address })
+    onUpdate({ mobile, email, gender: gender || undefined, address, firstName: firstName.trim() || undefined, middleName: middleName.trim() || undefined, lastName: lastName.trim() || undefined })
     onActivity('Profile updated — contact/address information')
     setEditing(false)
   }
@@ -612,7 +797,7 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
       <div className="flex justify-end mb-3">
         {editing ? (
           <div className="flex gap-2">
-            <button onClick={() => { setEditing(false); setMobile(customer.mobile); setEmail(customer.email); setAddress(customer.address); setErrors({}) }} className="px-3 py-1.5 text-[10px] font-mono rounded" style={{ background: '#1a2030', color: '#c8d8e8' }}>Cancel</button>
+            <button onClick={() => { setEditing(false); setMobile(customer.mobile); setEmail(customer.email); setFirstName(customer.firstName ?? ''); setMiddleName(customer.middleName ?? ''); setLastName(customer.lastName ?? ''); setAddress(customer.address); setErrors({}) }} className="px-3 py-1.5 text-[10px] font-mono rounded" style={{ background: '#1a2030', color: '#c8d8e8' }}>Cancel</button>
             <button onClick={save} className="px-3 py-1.5 text-[10px] font-mono rounded font-bold" style={{ background: '#22c55e', color: '#000' }}>Save</button>
           </div>
         ) : (
@@ -624,6 +809,15 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
         <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
           <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Personal Information</div>
           <InfoRow label="Name" value={customer.name} />
+          {customer.type === 'Individual' && (editing ? <>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>First Name</label><input className={INPUT} value={firstName} onChange={(e) => setFirstName(e.target.value)} /></div>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Middle Name</label><input className={INPUT} value={middleName} onChange={(e) => setMiddleName(e.target.value)} /></div>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Last Name</label><input className={INPUT} value={lastName} onChange={(e) => setLastName(e.target.value)} /></div>
+          </> : <>
+            <InfoRow label="First Name" value={customer.firstName ?? '—'} />
+            <InfoRow label="Middle Name" value={customer.middleName ?? '—'} />
+            <InfoRow label="Last Name" value={customer.lastName ?? '—'} />
+          </>)}
           <InfoRow label="Type" value={customer.type} />
           <InfoRow label={customer.type === 'Organisation' ? 'Incorporation Date' : 'Date of Birth'} value={customer.dob} />
           {customer.type === 'Individual' && (
@@ -639,6 +833,14 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
           )}
           <InfoRow label="PAN" value={customer.pan} mono />
           <InfoRow label="Aadhaar" value={customer.aadhaar} mono />
+          <InfoRow label="Member ID" value={customer.memberId ?? '—'} />
+          <InfoRow label="Membership Number" value={customer.membershipNumber ?? '—'} />
+          <InfoRow label="Marital Status" value={customer.maritalStatus ?? '—'} />
+          <InfoRow label="Father / Spouse Name" value={customer.fatherSpouseName ?? '—'} />
+          <InfoRow label="Nationality" value={customer.nationality ?? '—'} />
+          <InfoRow label="Residential Status" value={customer.residentialStatus ?? '—'} />
+          <InfoRow label="Number of Dependents" value={customer.numberOfDependents != null ? String(customer.numberOfDependents) : '—'} />
+          <InfoRow label="Registered Branch" value={customer.registeredBranch ?? '—'} />
         </div>
 
         <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
@@ -659,6 +861,7 @@ function OverviewTab({ customer, onUpdate, onActivity }: { customer: Customer; o
           ) : (
             <>
               <InfoRow label="Mobile" value={customer.mobile} mono />
+              <InfoRow label="Alternate Mobile" value={customer.alternateMobile ?? '—'} mono />
               <InfoRow label="Email" value={customer.email} mono />
             </>
           )}
@@ -737,12 +940,21 @@ function InfoRow({ label, value, mono }: { label: string; value: string; mono?: 
 }
 
 // ── Applications Tab ────────────────────────────────────────────────────────
-function ApplicationsTab({ applications, onCreateApplication }: { applications: LoanApplication[]; onCreateApplication: () => void }) {
+function ApplicationsTab({ applications, onCreateApplication, customerStatus }: { applications: typeof LOAN_APPLICATIONS; onCreateApplication: () => void; customerStatus: CustomerActiveStatus }) {
+  const disabled = customerStatus === 'Inactive'
   return (
     <div>
       <div className="flex justify-between items-center mb-3">
         <span className="text-[9px] font-mono uppercase tracking-wider" style={{ color: '#3a5060' }}>Applications ({applications.length})</span>
-        <button onClick={onCreateApplication} className="px-3 py-1.5 text-[10px] font-mono rounded font-bold" style={{ background: '#5ba3ff', color: '#000' }}>+ New Application</button>
+        <button
+          disabled={disabled}
+          onClick={onCreateApplication}
+          title={disabled ? 'Reactivate customer to create a new application' : ''}
+          className="px-3 py-1.5 text-[10px] font-mono rounded font-bold"
+          style={{ background: disabled ? '#1a2030' : '#5ba3ff', color: disabled ? '#3a5060' : '#000', cursor: disabled ? 'not-allowed' : 'pointer' }}
+        >
+          + New Application
+        </button>
       </div>
       {applications.length === 0 ? (
         <p className="text-[11px] font-mono py-8 text-center" style={{ color: '#3a5060' }}>No applications yet for this customer.</p>
@@ -780,6 +992,7 @@ function KYCTab({ customer }: { customer: Customer }) {
           <Badge label={customer.kycStatus} color={KYC_STATUS_COLOR[customer.kycStatus]} />
         </div>
         <InfoRow label="KYC Reference" value={customer.kycDetails.referenceNumber ?? '—'} mono />
+        <InfoRow label="CKYC Number" value={customer.kycDetails.ckycNumber ?? '—'} mono />
         <InfoRow label="Verification Date" value={customer.kycDetails.verificationDate ?? '—'} />
         <InfoRow label="Verification Source" value={customer.kycDetails.verificationSource ?? '—'} />
         {customer.kycDetails.remarks && (
@@ -810,32 +1023,148 @@ function KYCTab({ customer }: { customer: Customer }) {
 }
 
 // ── Documents Tab ────────────────────────────────────────────────────────────
-function DocumentsTab({ customer }: { customer: Customer }) {
+function DocumentsTab({ customer, onUpdate, onActivity }: { customer: Customer; onUpdate: (p: Partial<Customer>) => void; onActivity: (d: string) => void }) {
+  const [preview, setPreview] = useState<{ url: string; name: string; owned: boolean } | null>(null)
+  const [previewError, setPreviewError] = useState('')
+  const [previewingId, setPreviewingId] = useState<string | null>(null)
+  const [docType, setDocType] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const options = customer.type === 'Organisation' ? ENTITY_DOCUMENT_TYPE_OPTIONS : DOCUMENT_TYPE_OPTIONS
+
+  useEffect(() => () => {
+    if (preview?.owned) URL.revokeObjectURL(preview.url)
+  }, [preview])
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploadError('')
+
+    if (!docType) { setUploadError('Select a document type first.'); return }
+    if (file.size > MAX_DOCUMENT_SIZE) { setUploadError(`"${file.name}" is too large. Maximum allowed size is 5 MB.`); return }
+    if (!ALLOWED_DOCUMENT_TYPES.includes(file.type)) { setUploadError('Invalid file type. Please upload PDF, JPG, JPEG, PNG or WEBP.'); return }
+
+    setUploading(true)
+    try {
+      const record = await uploadCustomerDocument(customer.id, file, {
+        docType,
+        originalFileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        fileSize: file.size,
+        reference: `${customer.id}-DOC-${customer.documents.length + 1}`,
+      })
+      onUpdate({ documents: [...customer.documents, record] })
+      onActivity(`Document uploaded: ${docType}`)
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Could not upload the document.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function openPreview(document: Customer['documents'][number]) {
+    setPreviewError('')
+    setPreviewingId(document.id)
+    try {
+      if (document.fileUrl) {
+        setPreview({
+          url: document.fileUrl,
+          name: document.originalFileName ?? document.reference ?? document.type,
+          owned: false,
+        })
+        return
+      }
+
+      const blob = await downloadCustomerDocument(customer.id, document.id)
+      setPreview({
+        url: URL.createObjectURL(blob),
+        name: document.originalFileName ?? document.reference ?? document.type,
+        owned: true,
+      })
+    } catch (error) {
+      setPreviewError(error instanceof Error ? error.message : 'Could not preview this document.')
+    } finally {
+      setPreviewingId(null)
+    }
+  }
+
+  function closePreview() {
+    setPreview(null)
+  }
+
   return (
     <div>
       <span className="text-[9px] font-mono uppercase tracking-wider" style={{ color: '#3a5060' }}>Customer Documents ({customer.documents.length})</span>
+
+      {/* Add Document */}
+      <div className="mt-3 flex flex-col gap-2 rounded p-3 md:flex-row md:items-end" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+        <div className="flex-1">
+          <label className="mb-1 block text-[9px] font-mono uppercase tracking-wider" style={{ color: '#3a5060' }}>Document Type</label>
+          <select
+            className="w-full px-2.5 py-1.5 rounded text-[11px] font-mono outline-none bg-[#121620] border border-[#1a2030] text-[#c8d8e8]"
+            value={docType}
+            onChange={(e) => { setDocType(e.target.value); setUploadError('') }}
+          >
+            <option value="">Select type</option>
+            {options.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-mono" style={{ background: '#121620', border: '1px solid #1a2030', color: '#8c9bab', opacity: uploading ? 0.5 : 1, pointerEvents: uploading ? 'none' : 'auto' }}>
+          <Upload size={13} />
+          {uploading ? 'Uploading…' : 'Upload Document'}
+          <input type="file" className="hidden" accept={ALLOWED_DOCUMENT_EXTENSIONS} onChange={handleFileChange} disabled={uploading} />
+        </label>
+      </div>
+      {uploadError && <p className="mt-2 text-[10px] font-mono" style={{ color: '#f87171' }}>{uploadError}</p>}
+
       {customer.documents.length === 0 ? (
         <p className="text-[11px] font-mono py-8 text-center" style={{ color: '#3a5060' }}>No documents on file.</p>
       ) : (
-        <table className="w-full text-[11px] mt-3">
-          <thead><tr style={{ borderBottom: '1px solid #1a2030' }}>
-            {['Document Type', 'Reference', 'Status', 'Uploaded', 'Verified', 'Verified By'].map((h) => (
-              <th key={h} className="text-left px-3 py-2 text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>{h}</th>
-            ))}
-          </tr></thead>
-          <tbody>
-            {customer.documents.map((d) => (
-              <tr key={d.id} style={{ borderBottom: '1px solid #0e1520' }}>
-                <td className="px-3 py-2" style={{ color: '#c8d8e8' }}>{d.type}</td>
-                <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#8c9bab' }}>{d.reference ?? '—'}</td>
-                <td className="px-3 py-2"><Badge label={d.status} color={DOCUMENT_STATUS_COLOR[d.status]} /></td>
-                <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.uploadedDate ?? '—'}</td>
-                <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.verifiedDate ?? '—'}</td>
-                <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.verifiedBy ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto mt-3">
+          <table className="w-full text-[11px] min-w-[1120px]">
+            <thead><tr style={{ borderBottom: '1px solid #1a2030' }}>
+              {['Document ID', 'Customer ID', 'Document Type', 'Original File Name', 'Content Type', 'File Size', 'Reference', 'Status', 'Uploaded At', 'Uploaded By', 'Verified At', 'Verified By', 'Remarks', ''].map((h) => (
+                <th key={h} className="text-left px-3 py-2 text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>{h}</th>
+              ))}
+            </tr></thead>
+            <tbody>
+              {customer.documents.map((d) => (
+                <tr key={d.id} style={{ borderBottom: '1px solid #0e1520' }}>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#8c9bab' }}>{d.id}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#8c9bab' }}>{d.customerId ?? customer.id}</td>
+                  <td className="px-3 py-2" style={{ color: '#c8d8e8' }}>{d.type}</td>
+                  <td className="px-3 py-2 text-[10px]" style={{ color: '#c8d8e8' }}>{d.originalFileName ?? d.reference ?? '—'}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#8c9bab' }}>{d.contentType ?? '—'}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#8c9bab' }}>{d.fileSize != null ? `${d.fileSize.toLocaleString()} B` : '—'}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#8c9bab' }}>{d.reference ?? '—'}</td>
+                  <td className="px-3 py-2"><Badge label={d.status} color={DOCUMENT_STATUS_COLOR[d.status]} /></td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.uploadedDate ?? '—'}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.uploadedBy ?? '—'}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.verifiedDate ?? '—'}</td>
+                  <td className="px-3 py-2 font-mono text-[10px]" style={{ color: '#3a5060' }}>{d.verifiedBy ?? '—'}</td>
+                  <td className="px-3 py-2 text-[10px]" style={{ color: '#8c9bab' }}>{d.remarks ?? '—'}</td>
+                  <td className="px-3 py-2">
+                    <button type="button" onClick={() => openPreview(d)} disabled={previewingId === d.id} className="text-[9px] font-mono transition-opacity duration-150 hover:opacity-70 disabled:opacity-50" style={{ color: '#5ba3ff' }}>{previewingId === d.id ? 'Loading…' : 'Preview'}</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {previewError&&<div className="mt-3 rounded border border-red-800/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-400">{previewError}</div>}
+      {preview&&(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label={`Preview ${preview.name}`}>
+          <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#293545] bg-[#0d1017] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#293545] px-4 py-3">
+              <span className="truncate text-sm font-semibold text-white">{preview.name}</span>
+              <button type="button" onClick={closePreview} className="rounded px-3 py-1 text-xl text-[#8c9bab] hover:bg-[#1a2030] hover:text-white" aria-label="Close preview">×</button>
+            </div>
+            <iframe src={preview.url} title={preview.name} className="min-h-0 flex-1 bg-white" />
+          </div>
+        </div>
       )}
     </div>
   )
@@ -874,7 +1203,7 @@ function EmploymentTab({ customer, onUpdate, onActivity }: { customer: Customer;
           <div>
             <label className="text-[9px] font-mono" style={{ color: '#698199' }}>{isOrg ? 'Business Type' : 'Employment Type'}</label>
             <select className={INPUT} value={form.type} onChange={(e) => setForm((p) => ({ ...p, type: e.target.value as EmploymentType }))}>
-              {EMPLOYMENT_TYPES.map((t) => <option key={t}>{t}</option>)}
+              {EMPLOYMENT_TYPE_OPTIONS.map((t) => <option key={t}>{t}</option>)}
             </select>
           </div>
           <div>
@@ -886,16 +1215,53 @@ function EmploymentTab({ customer, onUpdate, onActivity }: { customer: Customer;
             <input className={INPUT} value={form.designationOrBusinessType ?? ''} onChange={(e) => setForm((p) => ({ ...p, designationOrBusinessType: e.target.value }))} />
           </div>
           <div>
-            <label className="text-[9px] font-mono" style={{ color: '#698199' }}>Start Date</label>
+            <label className="text-[9px] font-mono" style={{ color: '#698199' }}>{!isOrg && customer.employment.type === 'Salaried' ? 'Date of Joining' : 'Start Date'}</label>
             <input type="date" className={INPUT} value={form.startDate ?? ''} onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))} />
           </div>
+          {!isOrg && <>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Employee ID</label><input className={INPUT} value={form.employeeId ?? ''} onChange={(e) => setForm((p) => ({ ...p, employeeId: e.target.value }))} /></div>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Department</label><input className={INPUT} value={form.department ?? ''} onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))} /></div>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Salary Account Bank</label><input className={INPUT} value={form.salaryAccountBank ?? ''} onChange={(e) => setForm((p) => ({ ...p, salaryAccountBank: e.target.value }))} /></div>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Existing Employer Loans</label><input type="number" min={0} className={INPUT} value={form.existingEmployerLoans ?? ''} onChange={(e) => setForm((p) => ({ ...p, existingEmployerLoans: e.target.value === '' ? undefined : Number(e.target.value) }))} /></div>
+            <div><label className="text-[9px] font-mono" style={{ color: '#698199' }}>Retirement Date</label><input type="date" className={INPUT} value={form.retirementDate ?? ''} onChange={(e) => setForm((p) => ({ ...p, retirementDate: e.target.value }))} /></div>
+          </>}
         </div>
       ) : (
         <>
           <InfoRow label={isOrg ? 'Business Type' : 'Employment Type'} value={customer.employment.type} />
           <InfoRow label={isOrg ? 'Business Name' : 'Employer'} value={customer.employment.employerOrBusinessName} />
           <InfoRow label="Designation / Business Type" value={customer.employment.designationOrBusinessType ?? '—'} />
-          <InfoRow label="Start Date" value={customer.employment.startDate ?? '—'} />
+          <InfoRow label={!isOrg && customer.employment.type === 'Salaried' ? 'Date of Joining' : 'Start Date'} value={customer.employment.startDate ?? '—'} />
+          {!isOrg && <>
+            <InfoRow label="Employee ID" value={customer.employment.employeeId ?? '—'} />
+            <InfoRow label="Department" value={customer.employment.department ?? '—'} />
+            <InfoRow label="Salary Account Bank" value={customer.employment.salaryAccountBank ?? '—'} />
+            <InfoRow label="Existing Employer Loans" value={customer.employment.existingEmployerLoans != null ? formatCurrency(customer.employment.existingEmployerLoans) : '—'} mono />
+            <InfoRow label="Retirement Date" value={customer.employment.retirementDate ?? '—'} />
+          </>}
+          {!isOrg && customer.occupationDetails && (
+            <div className="mt-3 pt-3" style={{ borderTop: '1px solid #1a2030' }}>
+              <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Occupation Details</div>
+              {customer.occupationDetails.practiceName && <InfoRow label="Business / Practice Name" value={customer.occupationDetails.practiceName} />}
+              {customer.occupationDetails.natureOfWork && <InfoRow label="Nature of Work" value={customer.occupationDetails.natureOfWork} />}
+              {customer.occupationDetails.selfEmployedStartDate && <InfoRow label="Start Date" value={customer.occupationDetails.selfEmployedStartDate} />}
+              {customer.occupationDetails.profession && <InfoRow label="Profession" value={customer.occupationDetails.profession} />}
+              {customer.occupationDetails.practiceOrgName && <InfoRow label="Practice / Organisation Name" value={customer.occupationDetails.practiceOrgName} />}
+              {customer.occupationDetails.yearsInProfession != null && <InfoRow label="Years in Profession" value={String(customer.occupationDetails.yearsInProfession)} />}
+              {customer.occupationDetails.agricultureType && <InfoRow label="Type of Agriculture" value={customer.occupationDetails.agricultureType} />}
+              {customer.occupationDetails.landOwnershipType && <InfoRow label="Land Ownership / Type" value={customer.occupationDetails.landOwnershipType} />}
+              {customer.occupationDetails.landArea != null && <InfoRow label="Area of Land" value={String(customer.occupationDetails.landArea)} />}
+              {customer.occupationDetails.landAreaUnit && <InfoRow label="Land Area Unit" value={customer.occupationDetails.landAreaUnit} />}
+              {customer.occupationDetails.yearsInAgriculture != null && <InfoRow label="Years in Agriculture" value={String(customer.occupationDetails.yearsInAgriculture)} />}
+              {customer.occupationDetails.institutionName && <InfoRow label="Institution Name" value={customer.occupationDetails.institutionName} />}
+              {customer.occupationDetails.courseProgram && <InfoRow label="Course / Program" value={customer.occupationDetails.courseProgram} />}
+              {customer.occupationDetails.expectedGraduationYear && <InfoRow label="Expected Graduation Year" value={customer.occupationDetails.expectedGraduationYear} />}
+              {customer.occupationDetails.previousOccupation && <InfoRow label="Previous Occupation" value={customer.occupationDetails.previousOccupation} />}
+              {customer.occupationDetails.previousEmployer && <InfoRow label="Previous Employer / Organisation" value={customer.occupationDetails.previousEmployer} />}
+              {customer.occupationDetails.pensionType && <InfoRow label="Pension Type" value={customer.occupationDetails.pensionType} />}
+              {customer.occupationDetails.occupationDescription && <InfoRow label="Occupation Description" value={customer.occupationDetails.occupationDescription} />}
+            </div>
+          )}
         </>
       )}
     </div>
@@ -906,14 +1272,13 @@ function EmploymentTab({ customer, onUpdate, onActivity }: { customer: Customer;
 function FinancialTab({ customer, onUpdate, onActivity }: { customer: Customer; onUpdate: (p: Partial<Customer>) => void; onActivity: (d: string) => void }) {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({
-    monthlyNetIncome: String(customer.financial.monthlyNetIncome),
-    otherMonthlyIncome: String(customer.financial.otherMonthlyIncome),
-    existingMonthlyObligations: String(customer.financial.existingMonthlyObligations),
+        monthlyNetIncome: String(customer.financial.monthlyNetIncome ?? 0),
+        otherMonthlyIncome: String(customer.financial.otherMonthlyIncome ?? 0),
   })
   const [error, setError] = useState('')
 
   function save() {
-    const vals = [form.monthlyNetIncome, form.otherMonthlyIncome, form.existingMonthlyObligations]
+    const vals = [form.monthlyNetIncome, form.otherMonthlyIncome]
     if (vals.some((v) => v.trim() !== '' && (isNaN(Number(v)) || Number(v) < 0))) {
       setError('Enter valid non-negative amounts')
       return
@@ -922,7 +1287,6 @@ function FinancialTab({ customer, onUpdate, onActivity }: { customer: Customer; 
       financial: {
         monthlyNetIncome: Number(form.monthlyNetIncome) || 0,
         otherMonthlyIncome: Number(form.otherMonthlyIncome) || 0,
-        existingMonthlyObligations: Number(form.existingMonthlyObligations) || 0,
       },
     })
     onActivity('Financial profile updated')
@@ -931,7 +1295,10 @@ function FinancialTab({ customer, onUpdate, onActivity }: { customer: Customer; 
   }
 
   const INPUT = "w-full px-2.5 py-1.5 rounded text-[11px] font-mono outline-none bg-[#121620] border border-[#1a2030] text-[#c8d8e8]"
-  const net = netAvailableIncome(customer.financial)
+  const net = netAvailableIncome({
+  monthlyNetIncome: customer.financial.monthlyNetIncome ?? 0,
+  otherMonthlyIncome: customer.financial.otherMonthlyIncome ?? 0,
+})
 
   return (
     <div className="max-w-xl rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
@@ -952,22 +1319,19 @@ function FinancialTab({ customer, onUpdate, onActivity }: { customer: Customer; 
           {error && <div className="text-[10px] font-mono" style={{ color: '#f0455f' }}>{error}</div>}
           <div>
             <label className="text-[9px] font-mono" style={{ color: '#698199' }}>Monthly Net Income (₹)</label>
-            <input type="number" className={INPUT} value={form.monthlyNetIncome} onChange={(e) => setForm((p) => ({ ...p, monthlyNetIncome: e.target.value }))} />
+            <input type="number" min={0} className={INPUT} value={form.monthlyNetIncome} onKeyDown={blockNegativeNumberKeys} onChange={(e) => positiveNumberInput(e, (value) => setForm((p) => ({ ...p, monthlyNetIncome: value })))} />
           </div>
           <div>
             <label className="text-[9px] font-mono" style={{ color: '#698199' }}>Other Monthly Income (₹)</label>
-            <input type="number" className={INPUT} value={form.otherMonthlyIncome} onChange={(e) => setForm((p) => ({ ...p, otherMonthlyIncome: e.target.value }))} />
-          </div>
-          <div>
-            <label className="text-[9px] font-mono" style={{ color: '#698199' }}>Existing Monthly Obligations (₹)</label>
-            <input type="number" className={INPUT} value={form.existingMonthlyObligations} onChange={(e) => setForm((p) => ({ ...p, existingMonthlyObligations: e.target.value }))} />
+            <input type="number" min={0} className={INPUT} value={form.otherMonthlyIncome} onKeyDown={blockNegativeNumberKeys} onChange={(e) => positiveNumberInput(e, (value) => setForm((p) => ({ ...p, otherMonthlyIncome: value })))} />
           </div>
         </div>
       ) : (
         <>
-          <InfoRow label="Monthly Net Income" value={formatCurrency(customer.financial.monthlyNetIncome)} mono />
-          <InfoRow label="Other Monthly Income" value={formatCurrency(customer.financial.otherMonthlyIncome)} mono />
-          <InfoRow label="Existing Monthly Obligations" value={formatCurrency(customer.financial.existingMonthlyObligations)} mono />
+          <InfoRow label="Monthly Net Income" value={formatCurrency(customer.financial.monthlyNetIncome ?? 0)} mono />
+          <InfoRow label="Other Monthly Income" value={formatCurrency(customer.financial.otherMonthlyIncome ?? 0)} mono />
+          <InfoRow label="Source of Income" value={customer.sourceOfIncome ?? '—'} />
+          <InfoRow label="Annual Income" value={customer.annualIncome != null ? formatCurrency(customer.annualIncome) : '—'} mono />
           <div className="mt-2 pt-2" style={{ borderTop: '1px solid #1a2030' }}>
             <InfoRow label="Net Available Income" value={formatCurrency(net)} mono />
           </div>
@@ -979,7 +1343,7 @@ function FinancialTab({ customer, onUpdate, onActivity }: { customer: Customer; 
 
 // ── Account Tab ──────────────────────────────────────────────────────────────
 // Categorized view of the fields collected by the onboarding wizard that
-// don't already have a home in the other tabs: bank account details,
+// don't already have a home in the other tabs: servicing branch details,
 // nominee (Individual) / beneficial owners (Organisation), organisation
 // registration details, occupation & income (Individual), and the
 // signature/location verification captured during onboarding.
@@ -987,16 +1351,16 @@ function AccountTab({ customer }: { customer: Customer }) {
   const isOrg = customer.type === 'Organisation'
   const acc = customer.accountDetails
   const loc = customer.locationVerification
+  const accBankName = acc?.bankName ?? '—'
 
   return (
     <div className="max-w-3xl space-y-4">
       <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
-        <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Bank Account Details</div>
+        <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Branch Details</div>
+        <InfoRow label="Bank Name" value={accBankName} />
         <InfoRow label="Branch Name" value={acc?.branchName ?? '—'} />
         <InfoRow label="Branch ID" value={acc?.branchId ?? '—'} mono />
         <InfoRow label="IFSC Code" value={acc?.ifscCode ?? '—'} mono />
-        <InfoRow label="Account Type" value={acc?.accountType ?? '—'} />
-        <InfoRow label="Holding Type" value={acc?.holdingType ?? '—'} />
       </div>
 
       {!isOrg ? (
@@ -1014,21 +1378,99 @@ function AccountTab({ customer }: { customer: Customer }) {
       ) : (
         <div className="rounded p-4" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
           <div className="text-[9px] font-mono uppercase tracking-wider mb-3" style={{ color: '#3a5060' }}>Organisation Details</div>
-          <InfoRow label="Operation Type" value={acc ? acc.holdingType : '—'} />
+          <InfoRow label="Entity Name" value={customer.organisation?.entityName ?? customer.name ?? '—'} />
+          <InfoRow label="Trade Name (DBA)" value={customer.organisation?.tradeName ?? '—'} />
           <InfoRow label="Constitution" value={customer.organisation?.constitution ?? '—'} />
+          <InfoRow label="Country of Incorporation" value={customer.organisation?.countryOfIncorporation ?? '—'} />
+          <InfoRow label="State of Registration" value={customer.organisation?.stateOfRegistration ?? '—'} />
+          <InfoRow label="Years in Business" value={customer.organisation?.yearsInBusiness != null ? String(customer.organisation.yearsInBusiness) : '—'} />
+          <InfoRow label="Number of Employees" value={customer.organisation?.numberOfEmployees != null ? String(customer.organisation.numberOfEmployees) : '—'} />
           <InfoRow label="MCA Registration No." value={customer.organisation?.mcaRegistrationNo ?? '—'} mono />
+          <InfoRow label="CIN" value={customer.organisation?.cin ?? '—'} mono />
+          <InfoRow label="LLPIN" value={customer.organisation?.llpin ?? '—'} mono />
+          <InfoRow label="TAN" value={customer.organisation?.tanNumber ?? '—'} mono />
+          <InfoRow label="Udyam Registration No." value={customer.organisation?.udyamRegistrationNo ?? '—'} mono />
           <InfoRow label="Industry Type" value={customer.organisation?.industryType ?? '—'} />
+          <InfoRow label="Sub-Industry" value={customer.organisation?.subIndustry ?? '—'} />
+          <InfoRow label="Products / Services" value={customer.organisation?.productsServices ?? '—'} />
+          <InfoRow label="Operating Locations" value={customer.organisation?.operatingLocations ?? '—'} />
+          <InfoRow label="Business Description" value={customer.organisation?.businessDescription ?? '—'} />
           <InfoRow label="Annual Turnover" value={customer.organisation?.annualTurnover != null ? formatCurrency(customer.organisation.annualTurnover) : '—'} mono />
+          <InfoRow label="Annual Revenue" value={customer.organisation?.annualRevenue != null ? formatCurrency(customer.organisation.annualRevenue) : '—'} mono />
+          <InfoRow label="Annual Profit" value={customer.organisation?.annualProfit != null ? formatCurrency(customer.organisation.annualProfit) : '—'} mono />
+          <InfoRow label="Net Worth" value={customer.organisation?.netWorth != null ? formatCurrency(customer.organisation.netWorth) : '—'} mono />
+          <InfoRow label="Existing Debt / Obligations" value={customer.organisation?.existingDebt != null ? formatCurrency(customer.organisation.existingDebt) : '—'} mono />
           <InfoRow label="GSTIN" value={customer.organisation?.gstin ?? '—'} mono />
+          <InfoRow label="Primary Contact Name" value={customer.organisation?.primaryContactName ?? '—'} />
+          <InfoRow label="Primary Contact Designation" value={customer.organisation?.primaryContactDesignation ?? '—'} />
+
           <div className="mt-3 pt-3" style={{ borderTop: '1px solid #1a2030' }}>
-            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Beneficial Owner(s)</div>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Key Persons (Directors / Partners / Trustees)</div>
+            {customer.organisation?.keyPersons?.length ? (
+              <div className="space-y-2">
+                {customer.organisation.keyPersons.map((k, i) => (
+                  <div key={k.personId ?? i} className="rounded p-2.5" style={{ background: '#121620', border: '1px solid #1a2030' }}>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[11px]" style={{ color: '#c8d8e8' }}>{k.name}{k.designation ? ` — ${k.designation}` : ''}</span>
+                      <span className="text-[9px] font-mono" style={{ color: '#5ba3ff' }}>{k.role}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 mt-1 text-[9px] font-mono" style={{ color: '#698199' }}>
+                      {k.pan && <span>PAN: {k.pan}</span>}
+                      {k.din && <span>DIN: {k.din}</span>}
+                      {k.ownershipPercentage != null && <span>Ownership: {k.ownershipPercentage}%</span>}
+                      {k.existingCustomerId && <span style={{ color: '#22c55e' }}>Linked: {k.existingCustomerId}</span>}
+                      {k.kycStatus && <span>KYC: {k.kycStatus}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-[10px] font-mono" style={{ color: '#3a5060' }}>None on record</p>}
+          </div>
+
+          <div className="mt-3 pt-3" style={{ borderTop: '1px solid #1a2030' }}>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Beneficial Owners (UBO)</div>
             {customer.organisation?.beneficialOwners?.length ? (
-              customer.organisation.beneficialOwners.map((b, i) => (
-                <div key={i} className="flex justify-between text-[10px] py-1">
-                  <span style={{ color: '#698199' }}>{b.name}{b.panOrId ? ` (${b.panOrId})` : ''}</span>
-                  <span className="font-mono" style={{ color: '#c8d8e8' }}>{b.sharePercentage != null ? `${b.sharePercentage}%` : '—'}</span>
-                </div>
-              ))
+              <div className="space-y-2">
+                {customer.organisation.beneficialOwners.map((b, i) => (
+                  <div key={i} className="rounded p-2.5" style={{ background: '#121620', border: '1px solid #1a2030' }}>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[11px]" style={{ color: '#c8d8e8' }}>{b.name}{b.panOrId ? ` (${b.panOrId})` : ''}</span>
+                      <span className="font-mono text-[10px]" style={{ color: '#c8d8e8' }}>
+                        {b.sharePercentage != null ? `${b.sharePercentage}% own.` : ''}{b.controlPercentage != null ? ` / ${b.controlPercentage}% ctrl.` : ''}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 mt-1 text-[9px] font-mono" style={{ color: '#698199' }}>
+                      {b.natureOfControl && <span>Control: {b.natureOfControl}</span>}
+                      {b.isPEP && <span style={{ color: '#f5a623' }}>PEP</span>}
+                      {b.cersaiRegistrationNo && <span>CERSAI: {b.cersaiRegistrationNo}</span>}
+                      {b.existingCustomerId && <span style={{ color: '#22c55e' }}>Linked: {b.existingCustomerId}</span>}
+                      {b.kycStatus && <span>KYC: {b.kycStatus}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-[10px] font-mono" style={{ color: '#3a5060' }}>None on record</p>}
+          </div>
+
+          <div className="mt-3 pt-3" style={{ borderTop: '1px solid #1a2030' }}>
+            <div className="text-[9px] font-mono uppercase tracking-wider mb-2" style={{ color: '#3a5060' }}>Authorized Signatories</div>
+            {customer.organisation?.authorizedSignatories?.length ? (
+              <div className="space-y-2">
+                {customer.organisation.authorizedSignatories.map((s, i) => (
+                  <div key={s.personId ?? i} className="rounded p-2.5" style={{ background: '#121620', border: '1px solid #1a2030' }}>
+                    <div className="flex justify-between items-center">
+                      <span className="text-[11px]" style={{ color: '#c8d8e8' }}>{s.name}{s.designation ? ` — ${s.designation}` : ''}</span>
+                      <span className="text-[9px] font-mono" style={{ color: '#5ba3ff' }}>{s.authorityType ?? '—'}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 mt-1 text-[9px] font-mono" style={{ color: '#698199' }}>
+                      {s.boardResolutionRef && <span>Resolution: {s.boardResolutionRef}</span>}
+                      {s.effectiveDate && <span>From: {s.effectiveDate}</span>}
+                      {s.expiryDate && <span>To: {s.expiryDate}</span>}
+                      {s.existingCustomerId && <span style={{ color: '#22c55e' }}>Linked: {s.existingCustomerId}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : <p className="text-[10px] font-mono" style={{ color: '#3a5060' }}>None on record</p>}
           </div>
         </div>

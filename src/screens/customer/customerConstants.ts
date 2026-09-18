@@ -1,20 +1,11 @@
 import type {
-  Customer,
-  CustomerSource,
-  EmploymentType,
-  AddressType,
-  Gender,
-  KYCStatus,
-  DocumentStatus,
-  CustomerActiveStatus,
-  OccupationType,
-  IncomeSource,
+  Customer, CustomerSource, Gender, KYCStatus,
+  DocumentStatus, CustomerActiveStatus, OccupationType, IncomeSource,
   OrgConstitution,
-  OrgOperationType,
-  BankAccountType,
-  AccountHoldingType,
-  NomineeRelationship,
-} from '../../types'
+  NomineeRelationship, MaritalStatus, ResidentialStatus, ResidenceType,
+  Profession, AgricultureType, LandOwnershipType, LandAreaUnit, PensionType,
+  NatureOfControl,
+} from './customer.types'
 
 export const CUSTOMER_TYPES = ['Individual', 'Organisation'] as const
 
@@ -26,16 +17,52 @@ export const CUSTOMER_SOURCES: CustomerSource[] = [
 ]
 
 export const OCCUPATION_TYPES: OccupationType[] = [
-  'Salaried',
+  'Salaried Employee',
   'Self-Employed',
-  'Business Owner',
   'Professional',
+  'Government Employee',
+  'Farmer / Agriculturist',
   'Homemaker',
-  'Retired',
   'Student',
+  'Retired / Pensioner',
   'Other',
 ]
 
+export const PROFESSIONS: Profession[] = [
+  'Doctor',
+  'Lawyer',
+  'Chartered Accountant',
+  'Architect',
+  'Consultant',
+  'Engineer',
+  'Other',
+]
+
+export const AGRICULTURE_TYPES: AgricultureType[] = [
+  'Crop Farming',
+  'Horticulture',
+  'Dairy',
+  'Poultry',
+  'Fisheries',
+  'Mixed Agriculture',
+  'Other',
+]
+
+export const LAND_OWNERSHIP_TYPES: LandOwnershipType[] = [
+  'Owned',
+  'Leased',
+  'Family Owned',
+  'Other',
+]
+
+export const LAND_AREA_UNITS: LandAreaUnit[] = ['Acres', 'Hectares']
+
+export const PENSION_TYPES: PensionType[] = [
+  'Government Pension',
+  'Private Pension',
+  'Family Pension',
+  'Other',
+]
 export const INCOME_SOURCES: IncomeSource[] = [
   'Salary',
   'Business Income',
@@ -59,14 +86,6 @@ export const ORG_CONSTITUTIONS: OrgConstitution[] = [
   'Other',
 ]
 
-export const ORG_OPERATION_TYPES: OrgOperationType[] = [
-  'Single',
-  'Joint',
-  'Either or Survivor',
-  'Any One or Survivor',
-  'All Jointly',
-]
-
 export const INDUSTRY_TYPES = [
   'Manufacturing',
   'Trading',
@@ -81,18 +100,6 @@ export const INDUSTRY_TYPES = [
   'Real Estate',
   'Financial Services',
   'Other',
-]
-
-export const BANK_ACCOUNT_TYPES: BankAccountType[] = [
-  'Savings',
-  'Current',
-  'Overdraft',
-  'Cash Credit',
-]
-
-export const ACCOUNT_HOLDING_TYPES: AccountHoldingType[] = [
-  'Single',
-  'Joint',
 ]
 
 export const NOMINEE_RELATIONSHIPS: NomineeRelationship[] = [
@@ -113,30 +120,20 @@ export const GENDERS: Gender[] = [
   'Prefer not to say',
 ]
 
-export const EMPLOYMENT_TYPES: EmploymentType[] = [
-  'Salaried',
-  'Self-Employed',
-  'Business',
-  'Professional',
-  'Pensioner',
-  'Other',
+export const MARITAL_STATUSES: MaritalStatus[] = [
+  'Single', 'Married', 'Divorced', 'Widowed', 'Separated',
 ]
 
-export const ADDRESS_TYPES: AddressType[] = [
-  'Permanent',
-  'Current',
-  'Office',
+export const RESIDENTIAL_STATUSES: ResidentialStatus[] = [
+  'Resident Indian', 'NRI', 'PIO', 'Foreign National',
 ]
 
-export const BRANCHES = [
-  'Mumbai Main',
-  'Bangalore Koramangala',
-  'Chennai Anna Nagar',
-  'Ahmedabad CG Road',
-  'Delhi Connaught Place',
-  'Pune FC Road',
-  'Kochi Ernakulam',
-  'Hyderabad Banjara Hills',
+export const RESIDENCE_TYPES: ResidenceType[] = [
+  'Owned', 'Rented', 'Company Provided', 'Family Owned', 'Other',
+]
+
+export const NATIONALITIES = [
+  'Indian', 'American', 'British', 'Canadian', 'Australian', 'Other',
 ]
 
 export const STATES = [
@@ -154,22 +151,11 @@ export const STATES = [
   'Haryana',
 ]
 
-export const DOCUMENT_TYPES = [
-  'PAN',
-  'Aadhaar',
-  'Address Proof',
-  'Income Proof',
-  'Bank Statement',
-  'GST Certificate',
-  'Director KYC',
-]
-
 export const KYC_STATUS_COLOR: Record<KYCStatus, string> = {
   Verified: '#22c55e',
   'In Review': '#f5a623',
   Pending: '#6a8298',
   Rejected: '#f0455f',
-  Expired: '#8b5cf6',
 }
 
 export const DOCUMENT_STATUS_COLOR: Record<DocumentStatus, string> = {
@@ -186,16 +172,14 @@ export const ACTIVE_STATUS_COLOR: Record<CustomerActiveStatus, string> = {
 
 export const SOURCE_COLOR: Record<CustomerSource, string> = {
   'Consumer App': '#8b5cf6',
-  'Web Portal': '#5ba3ff',
   Branch: '#1c9be8',
-  'Agent/DSA': '#f5a623',
-  Employee: '#22c55e',
 }
 
 // Statuses considered pending onboarding
 export const ONBOARDING_PENDING_STATUSES: KYCStatus[] = [
   'Pending',
   'In Review',
+  'Rejected',
 ]
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -209,13 +193,8 @@ export function formatCurrency(amount: number): string {
 export function netAvailableIncome(financial: {
   monthlyNetIncome: number
   otherMonthlyIncome: number
-  existingMonthlyObligations: number
 }): number {
-  return (
-    financial.monthlyNetIncome +
-    financial.otherMonthlyIncome -
-    financial.existingMonthlyObligations
-  )
+  return financial.monthlyNetIncome + financial.otherMonthlyIncome
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -247,6 +226,57 @@ export function validateAadhaar(aadhaar: string): boolean {
   return /^(\d{4}-\d{4}-\d{4}|XXXX-XXXX-\d{4}|\d{12}|N\/A)$/.test(
     aadhaar.trim()
   )
+}
+
+// filepath: c:\LOS-Frontend\src\screens\customer\customerConstants.ts
+export function maskAadhaar(aadhaar: string): string {
+  const digits = aadhaar.replace(/[\s-]/g, '')
+  if (!digits || digits === 'N/A') return aadhaar || '—'
+  if (!/^\d{12}$/.test(digits)) return aadhaar
+  return `XXXX-XXXX-${digits.slice(-4)}`
+}
+
+export const NATURE_OF_CONTROL_OPTIONS: NatureOfControl[] = [
+  'Direct',
+  'Indirect',
+  'Through Nominee',
+]
+
+/**
+ * Looks up an existing customer by exact Customer ID or PAN match — used by
+ * the Key Persons / Beneficial Owners / Authorized Signatories sections of
+ * the Organisation form to link a related person to their existing customer
+ * record instead of collecting/duplicating their details again. Enforces
+ * "one Customer ID per real person" — see CUSTOMER_API_CONTRACT.md.
+ */
+export function findCustomerByIdOrPan(
+  customers: Customer[],
+  query: string,
+): Customer | undefined {
+  const v = query.trim().toLowerCase()
+  if (!v) return undefined
+  return customers.find(
+    (c) => c.id.toLowerCase() === v || c.pan.toLowerCase() === v
+  )
+}
+
+// filepath: c:\LOS-Frontend\src\screens\customer\customerConstants.ts
+export function findDuplicateCustomer(
+  customers: Customer[],
+  field: 'pan' | 'aadhaar' | 'mobile' | 'email' | 'memberId' | 'membershipNumber',
+  value: string,
+): Customer | undefined {
+  const v = value.trim().toLowerCase()
+  if (!v) return undefined
+
+  return customers.find((c) => {
+    const existing = ((c[field] as string | undefined) ?? '')
+      .toString()
+      .trim()
+      .toLowerCase()
+
+    return existing !== '' && existing === v
+  })
 }
 
 // 21-character MCA registration / CIN number

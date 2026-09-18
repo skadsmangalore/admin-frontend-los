@@ -398,18 +398,30 @@ export default function BranchManagement() {
 
       branchId = `BRN-${String(maxSubBranchNumber + 1).padStart(4, "0")}`;
     }
+    const bankName = headOffice?.bankName || "NERALAKATTE CA BANK";
+    const bankPrefix = bankName
+      .replace(/[^A-Za-z]/g, "")
+      .substring(0, 4)
+      .toUpperCase()
+      .padEnd(4, "X");
 
-    const nextNumber =
+    const nextIfscNumber =
       Math.max(
         0,
-        ...branches.map((branch) => Number(branch.branchId.replace(/\D/g, ""))),
+        ...branches.map((b) => {
+          const match = b.ifscCode.match(/0(\d+)$/);
+          return match ? Number(match[1]) : 0;
+        }),
       ) + 1;
+
+    const ifscCode = `${bankPrefix}0${String(nextIfscNumber).padStart(6, "0")}`;
 
     setFormData({
       ...emptyForm,
       type: branchType,
       branchId,
-      ifscCode: `BANK${String(nextNumber).padStart(7, "0")}`,
+      bankName: headOffice?.bankName || "NERALAKATTE CA BANK",
+      ifscCode,
     });
 
     setShowModal(true);
@@ -489,20 +501,152 @@ export default function BranchManagement() {
     // setShowPassword(false);
   }
 
+  function validateRequiredFields() {
+    const requiredFields = [
+      {
+        field: "bankName",
+        value: formData.bankName,
+        message: "Bank Name is required",
+      },
+      {
+        field: "branchId",
+        value: formData.branchId,
+        message: "BranchId is required",
+      },
+      {
+        field: "location",
+        value: formData.location,
+        message: "Location is required",
+      },
+      {
+        field: "fullAddress",
+        value: formData.fullAddress,
+        message: "Full Address is required",
+      },
+      {
+        field: "city",
+        value: formData.city,
+        message: "City is required",
+      },
+      {
+        field: "state",
+        value: formData.state,
+        message: "State is required",
+      },
+      {
+        field: "pincode",
+        value: formData.pincode,
+        message: "Pincode is required",
+      },
+      {
+        field: "branchContact",
+        value: formData.branchContact,
+        message: "Branch Contact Number is required",
+      },
+      {
+        field: "branchEmail",
+        value: formData.branchEmail,
+        message: "Branch Email is required",
+      },
+      {
+        field: "managerName",
+        value: formData.managerName,
+        message: "Manager Name is required",
+      },
+      {
+        field: "managerEmail",
+        value: formData.managerEmail,
+        message: "Manager Email is required",
+      },
+      {
+        field: "contactNumber",
+        value: formData.contactNumber,
+        message: "Manager Contact Number is required",
+      },
+      {
+        field: "operatingHours",
+        value: formData.operatingHours,
+        message: "Operating Hours is required",
+      },
+      {
+        field: "dateOpened",
+        value: formData.dateOpened,
+        message: "Date Opened is required",
+      },
+    ];
+
+    if (formData.type === "Sub Branch") {
+      requiredFields.splice(2, 0, {
+        field: "branchName",
+        value: formData.branchName,
+        message: "Branch Name is required",
+      });
+    }
+
+    if (!editingBranch) {
+      requiredFields.push({
+        field: "managerPassword",
+        value: formData.managerPassword,
+        message: "Manager Password is required",
+      });
+    }
+
+    const missingField = requiredFields.find(
+      (item) => !item.value?.toString().trim(),
+    );
+
+    if (missingField) {
+      alert(missingField.message);
+
+      setErrors((prev) => ({
+        ...prev,
+        [missingField.field]: missingField.message,
+      }));
+
+      const element = document.querySelector(
+        `[name="${missingField.field}"]`,
+      ) as HTMLElement;
+
+      element?.focus();
+
+      return false;
+    }
+
+    return true;
+  }
+  // ============================================================
+  // SAVE / UPDATE
+  // ============================================================
+
   async function handleSaveBranch() {
+    if (!validateRequiredFields()) {
+      return;
+    }
     console.log("FORM DATA:", formData);
     const cleanedFormData = {
       ...formData,
       bankName: formData.bankName.trim(),
       location: formData.location.trim(),
     };
+    if (
+      formData.type === "Sub Branch" &&
+      !branches.some((branch) => branch.type === "Head Office")
+    ) {
+      alert("Please create a Head Office before creating a Sub Branch.");
+      return;
+    }
 
-    const selectedDate = new Date(formData.dateOpened);
-    const today = new Date();
+    if (!validateRequiredFields()) {
+      return;
+    }
 
-    today.setHours(0, 0, 0, 0);
+    const todayDate = new Date(
+      Date.now() - new Date().getTimezoneOffset() * 60000,
+    )
+      .toISOString()
+      .split("T")[0];
 
-    if (selectedDate > today) {
+    if (formData.dateOpened > todayDate) {
       alert("Future dates are not allowed");
       return;
     }
@@ -535,7 +679,7 @@ export default function BranchManagement() {
       return;
     }
 
-    const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.com$/i;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(formData.branchEmail)) {
       setErrors((prev) => ({
@@ -723,7 +867,7 @@ export default function BranchManagement() {
         const headOfficeDate = new Date(headOffice.dateOpened);
         const subBranchDate = new Date(formData.dateOpened);
 
-        if (subBranchDate <= headOfficeDate) {
+        if (subBranchDate < headOfficeDate) {
           alert(
             `Sub Branch opening date must be after Head Office opening date (${headOffice.dateOpened})`,
           );
@@ -738,9 +882,6 @@ export default function BranchManagement() {
       alert("Branch Email and Manager Email cannot be the same");
       return;
     }
-    // ============================================================
-    // SAVE / UPDATE
-    // ============================================================
 
     try {
       setSaving(true);
@@ -813,6 +954,14 @@ export default function BranchManagement() {
       alert("Failed to delete branch. Please try again.");
     } finally {
       setDeletingId(null);
+    }
+    if (branch.type === "Head Office") {
+      const hasSubBranches = branches.some((b) => b.type === "Sub Branch");
+
+      if (hasSubBranches) {
+        alert("Cannot delete Head Office while Sub Branches exist.");
+        return;
+      }
     }
   }
 
@@ -1268,7 +1417,7 @@ export default function BranchManagement() {
 
                           <span className="text-xs font-semibold text-[#d9e2ec]">
                             {branch.type === "Head Office"
-                              ? "Head Office"
+                              ? branch.bankName
                               : branch.branchName}
                           </span>
                         </div>
@@ -1856,6 +2005,7 @@ export default function BranchManagement() {
                     </label>
 
                     <input
+                      name="branchId"
                       value={formData.branchId}
                       onChange={(event) =>
                         handleInputChange("branchId", event.target.value)
@@ -1871,6 +2021,7 @@ export default function BranchManagement() {
                     </label>
 
                     <input
+                      name="bankName"
                       value={formData.bankName}
                       onChange={(event) =>
                         handleInputChange("bankName", event.target.value)
@@ -1881,8 +2032,14 @@ export default function BranchManagement() {
                           bankName: true,
                         }))
                       }
+                      readOnly={!!headOffice}
+                      className={`h-12 w-full rounded-lg border px-3 text-sm text-white
+    ${
+      headOffice
+        ? "border-[#293545] bg-[#1a2330] cursor-not-allowed"
+        : "border-[#293545] bg-[#0b1017]"
+    }`}
                       placeholder="Bank Name"
-                      className="h-12 w-full rounded-lg border border-[#293545] bg-[#0b1017] px-3 text-sm text-white outline-none placeholder:text-[#536579] focus:border-[#667eea]"
                     />
                     {touched.bankName && !formData.bankName.trim() && (
                       <p className="mt-1 text-xs text-red-400">
@@ -1897,6 +2054,7 @@ export default function BranchManagement() {
                       </label>
 
                       <input
+                        name="branchName"
                         value={formData.branchName}
                         onChange={(event) =>
                           handleInputChange("branchName", event.target.value)
@@ -1919,6 +2077,7 @@ export default function BranchManagement() {
                     </label>
 
                     <input
+                      name="ifscCode"
                       value={formData.ifscCode}
                       onChange={(event) =>
                         handleInputChange(
@@ -1942,6 +2101,7 @@ export default function BranchManagement() {
                     </label>
 
                     <input
+                      name="location"
                       value={formData.location}
                       onChange={(event) =>
                         handleInputChange("location", event.target.value)
@@ -1979,6 +2139,7 @@ export default function BranchManagement() {
 
                     <textarea
                       rows={3}
+                      name="fullAddress"
                       value={formData.fullAddress}
                       onChange={(e) =>
                         handleInputChange("fullAddress", e.target.value)
@@ -2004,6 +2165,7 @@ export default function BranchManagement() {
 
                       <input
                         value={formData.city}
+                        name="city"
                         onChange={(e) =>
                           handleInputChange("city", e.target.value)
                         }
@@ -2025,6 +2187,7 @@ export default function BranchManagement() {
 
                       <select
                         value={formData.state}
+                        name="state"
                         onChange={(e) =>
                           handleInputChange("state", e.target.value)
                         }
@@ -2056,6 +2219,7 @@ export default function BranchManagement() {
 
                       <input
                         maxLength={6}
+                        name="pincode"
                         value={formData.pincode}
                         onChange={(e) =>
                           handleInputChange(
@@ -2108,6 +2272,7 @@ export default function BranchManagement() {
 
                     <input
                       type="tel"
+                      name="branchContact"
                       value={formData.branchContact}
                       onChange={(event) =>
                         handleInputChange(
@@ -2154,6 +2319,7 @@ export default function BranchManagement() {
 
                     <input
                       type="email"
+                      name="branchEmail"
                       value={formData.branchEmail}
                       onChange={(event) =>
                         handleInputChange("branchEmail", event.target.value)
@@ -2209,6 +2375,7 @@ export default function BranchManagement() {
 
                     <input
                       type="text"
+                      name="operatingHours"
                       value={formData.operatingHours}
                       onChange={(event) =>
                         handleInputChange("operatingHours", event.target.value)
@@ -2225,6 +2392,7 @@ export default function BranchManagement() {
 
                     <input
                       type="date"
+                      name="dateOpened"
                       value={formData.dateOpened}
                       min={
                         formData.type === "Sub Branch" ? minSubBranchDate : ""
@@ -2265,6 +2433,7 @@ export default function BranchManagement() {
                     </label>
 
                     <input
+                      name="managerName"
                       value={formData.managerName}
                       onChange={(event) =>
                         handleInputChange("managerName", event.target.value)
@@ -2299,6 +2468,7 @@ export default function BranchManagement() {
 
                     <input
                       type="email"
+                      name="managerEmail"
                       value={formData.managerEmail}
                       onChange={(event) =>
                         handleInputChange("managerEmail", event.target.value)
@@ -2340,6 +2510,7 @@ export default function BranchManagement() {
 
                     <input
                       type="tel"
+                      name="contactNumber"
                       value={formData.contactNumber}
                       onChange={(event) =>
                         handleInputChange(
@@ -2392,6 +2563,7 @@ export default function BranchManagement() {
                               ? "text"
                               : "password"
                         }
+                        name="managerPassword"
                         value={
                           editingBranch
                             ? "********"

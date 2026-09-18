@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, RefreshCw, Upload, Download, X, CheckCircle, AlertTriangle } from 'lucide-react'
 import { useRef, useState } from 'react'
-import type { Customer, CustomerActiveStatus } from '../../types'
+import type { Customer, CustomerActiveStatus } from './customer.types'
 import { ACTIVE_STATUS_COLOR } from './customerConstants'
 
 export function Badge({ label, color }: { label: string; color: string }) {
@@ -57,7 +57,7 @@ export function StatusChangeModal({
   customer: Customer
   onClose: () => void
   onConfirm: (status: CustomerActiveStatus, reason: string) => void
-}) {
+}): import("react").JSX.Element {
   const [newStatus, setNewStatus] = useState<CustomerActiveStatus>(customer.status === 'Active' ? 'Inactive' : 'Active')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -73,7 +73,18 @@ export function StatusChangeModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(8, 9, 13, 0.6)' }} onClick={onClose}>
       <div className="w-full max-w-sm rounded-lg p-5" style={{ background: '#0d1017', border: '1px solid #1a2333' }} onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-sm font-semibold mb-4" style={{ color: '#c8d8e8' }}>Change Customer Status</h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold" style={{ color: '#c8d8e8' }}>Change Customer Status</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1 rounded transition-colors duration-150 hover:bg-[#1a2030]"
+            style={{ color: '#698199' }}
+          >
+            <X size={14} />
+          </button>
+        </div>
 
         <div className="mb-3">
           <span className="text-[9px] font-mono uppercase" style={{ color: '#3a5060' }}>Current Status</span>

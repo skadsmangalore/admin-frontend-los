@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { Customer, CustomerActivityEntry } from '../types'
+import type { Customer, CustomerActivityEntry } from '../screens/customer/customer.types'
 
 export interface CustomersState {
   items: Customer[]
@@ -28,12 +28,12 @@ const customersSlice = createSlice({
     },
     /** Merges a partial patch into one customer (in-place edits, Change Status, KYC advance). */
     customerUpdated(state, action: PayloadAction<{ id: string; patch: Partial<Customer> }>) {
-      const idx = state.items.findIndex((c) => c.id === action.payload.id)
+      const idx = state.items.findIndex((c: Customer) => c.id === action.payload.id)
       if (idx !== -1) state.items[idx] = { ...state.items[idx], ...action.payload.patch }
     },
     /** Appends one activity-log entry to a customer's activity array. */
     customerActivityAdded(state, action: PayloadAction<{ id: string; entry: CustomerActivityEntry }>) {
-      const idx = state.items.findIndex((c) => c.id === action.payload.id)
+      const idx = state.items.findIndex((c: Customer) => c.id === action.payload.id)
       if (idx !== -1) state.items[idx].activity.push(action.payload.entry)
     },
   },

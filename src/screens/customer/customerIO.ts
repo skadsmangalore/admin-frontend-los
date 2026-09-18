@@ -1,4 +1,4 @@
-import type { Customer } from '../../types'
+import type { Customer } from './customer.types'
 
 /**
  * Flattens a Customer record into a single CSV row shape. Kept explicit
@@ -6,11 +6,11 @@ import type { Customer } from '../../types'
  * names stay predictable for anyone opening the file in Excel/Sheets.
  */
 const EXPORT_COLUMNS = [
-  'id', 'name', 'type', 'status', 'statusReason', 'source', 'consumerAppCustomerId', 'registeredBranch',
-  'dob', 'gender', 'pan', 'aadhaar', 'mobile', 'email',
+  'id', 'name', 'firstName', 'middleName', 'lastName', 'type', 'status', 'statusReason', 'source', 'consumerAppCustomerId', 'registeredBranch',
+  'dob', 'gender', 'maritalStatus', 'fatherSpouseName', 'pan', 'aadhaar', 'mobile', 'email',
   'address.type', 'address.line1', 'address.line2', 'address.city', 'address.district', 'address.state', 'address.country', 'address.pincode',
-  'employment.type', 'employment.employerOrBusinessName', 'employment.designationOrBusinessType', 'employment.startDate',
-  'financial.monthlyNetIncome', 'financial.otherMonthlyIncome', 'financial.existingMonthlyObligations',
+  'employment.type', 'employment.employerOrBusinessName', 'employment.designationOrBusinessType', 'employment.startDate', 'employment.employeeId', 'employment.department', 'employment.monthlySalaryGross', 'employment.salaryAccountBank', 'employment.existingEmployerLoans', 'employment.retirementDate',
+  'financial.monthlyNetIncome', 'financial.monthlySalaryGross', 'financial.otherMonthlyIncome',
   'kycStatus', 'kycDetails.referenceNumber', 'kycDetails.verificationDate', 'kycDetails.verificationSource',
   'createdAt', 'createdBy', 'updatedAt', 'updatedBy',
 ] as const
@@ -129,8 +129,13 @@ export function parseCustomersCSV(csvText: string, existing: Customer[], nextIdS
       createdAt: now,
       createdBy: 'IMPORT',
       name,
+      firstName: row['firstName'] || undefined,
+      middleName: row['middleName'] || undefined,
+      lastName: row['lastName'] || undefined,
       dob: row['dob'] || '',
       gender: (row['gender'] as Customer['gender']) || undefined,
+      maritalStatus: (row['maritalStatus'] as any) || undefined,
+      fatherSpouseName: row['fatherSpouseName'] || undefined,
       pan,
       aadhaar: row['aadhaar'] || '',
       mobile,
@@ -150,11 +155,17 @@ export function parseCustomersCSV(csvText: string, existing: Customer[], nextIdS
         employerOrBusinessName: row['employment.employerOrBusinessName'] || '',
         designationOrBusinessType: row['employment.designationOrBusinessType'] || undefined,
         startDate: row['employment.startDate'] || undefined,
+        employeeId: row['employment.employeeId'] || undefined,
+        department: row['employment.department'] || undefined,
+        monthlySalaryGross: Number(row['employment.monthlySalaryGross']) || undefined,
+        salaryAccountBank: row['employment.salaryAccountBank'] || undefined,
+        existingEmployerLoans: Number(row['employment.existingEmployerLoans']) || undefined,
+        retirementDate: row['employment.retirementDate'] || undefined,
       },
       financial: {
         monthlyNetIncome: Number(row['financial.monthlyNetIncome']) || 0,
+        monthlySalaryGross: Number(row['financial.monthlySalaryGross']) || undefined,
         otherMonthlyIncome: Number(row['financial.otherMonthlyIncome']) || 0,
-        existingMonthlyObligations: Number(row['financial.existingMonthlyObligations']) || 0,
       },
       kycStatus: (row['kycStatus'] as Customer['kycStatus']) || 'Pending',
       kycDetails: {

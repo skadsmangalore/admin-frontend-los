@@ -10,3 +10,7 @@ logs/
 *.log
 .claude-replay.*
 .tmp-*
+*.md
+.env
+.env.*
+!.env.example
