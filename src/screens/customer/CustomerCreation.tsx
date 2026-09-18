@@ -216,6 +216,7 @@ const DOC_TYPE_OPTIONS = [
   'Photograph',
   'Employment Proof',
   'Business Proof',
+  'Signature',
   'Other Supporting Document',
 ]
 
@@ -393,15 +394,29 @@ function DocumentUploader({
                 </span>
               </div>
 
-              {/* Remove */}
-              <button
-                type="button"
-                onClick={() => onRemove(d.id)}
-                className="ml-3 shrink-0 text-red-400 transition hover:text-red-300"
-                title="Remove document"
-              >
-                <Trash2 size={16} />
-              </button>
+              <div className="ml-3 flex shrink-0 items-center gap-3">
+                {/* Preview */}
+                {d.fileUrl && (
+                  <a
+                    href={d.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-[#8ea5ff] hover:underline"
+                  >
+                    Preview
+                  </a>
+                )}
+
+                {/* Remove */}
+                <button
+                  type="button"
+                  onClick={() => onRemove(d.id)}
+                  className="text-red-400 transition hover:text-red-300"
+                  title="Remove document"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -677,7 +692,7 @@ interface IndividualForm {
   annualIncome:string; monthlyNetIncome:string; otherMonthlyIncome:string
   ckycNumber:string
   documents: DocRow[]
-  signatureFileName:string; signatureFileUrl:string; eSignStatus:ESignStatus
+  signatureFileName:string; signatureFileUrl:string; signatureFile?:File; eSignStatus:ESignStatus
   locationVerified:boolean; locationLat:number|null; locationLng:number|null
   locationCheckedAt:string; locationError:string; locationChecking:boolean
   locationAddressLine1:string; locationAddressCity:string; locationAddressDistrict:string; locationAddressState:string; locationAddressPincode:string; locationAddressCountry:string
@@ -717,7 +732,7 @@ const emptyInd: IndividualForm = {
   annualIncome:'', monthlyNetIncome:'', otherMonthlyIncome:'',
   ckycNumber:'',
   documents: [],
-  signatureFileName:'', signatureFileUrl:'', eSignStatus:'Not Started',
+  signatureFileName:'', signatureFileUrl:'', signatureFile:undefined, eSignStatus:'Not Started',
   locationVerified:false, locationLat:null, locationLng:null,
   locationCheckedAt:'', locationError:'', locationChecking:false,
   locationAddressLine1:'', locationAddressCity:'', locationAddressDistrict:'', locationAddressState:'', locationAddressPincode:'', locationAddressCountry:'',
@@ -746,7 +761,7 @@ interface OrgForm {
   beneficialOwners:BeneficialOwnerRow[]
   authorizedSignatories:SignatoryRow[]
   documents: DocRow[]
-  signatureFileName:string; signatureFileUrl:string; eSignStatus:ESignStatus
+  signatureFileName:string; signatureFileUrl:string; signatureFile?:File; eSignStatus:ESignStatus
   locationVerified:boolean; locationLat:number|null; locationLng:number|null
   locationCheckedAt:string; locationError:string; locationChecking:boolean
   locationAddressLine1:string; locationAddressCity:string; locationAddressDistrict:string; locationAddressState:string; locationAddressPincode:string; locationAddressCountry:string
@@ -766,7 +781,7 @@ const emptyOrg: OrgForm = {
   beneficialOwners:[mkBO()],
   authorizedSignatories:[mkSig()],
   documents: [],
-  signatureFileName:'', signatureFileUrl:'', eSignStatus:'Not Started',
+  signatureFileName:'', signatureFileUrl:'', signatureFile:undefined, eSignStatus:'Not Started',
   locationVerified:false, locationLat:null, locationLng:null,
   locationCheckedAt:'', locationError:'', locationChecking:false,
   locationAddressLine1:'', locationAddressCity:'', locationAddressDistrict:'', locationAddressState:'', locationAddressPincode:'', locationAddressCountry:'',
@@ -983,7 +998,13 @@ export default function CustomerCreation({ onCustomerCreated, onViewCustomer, on
       if(f.occupationType==='Other' && !f.occupationDescription.trim()) e.occupationDescription='Occupation Description is required'
       if(!f.monthlyNetIncome.trim()) e.monthlyNetIncome='Monthly net income is required'
       else if(isNaN(Number(f.monthlyNetIncome))||Number(f.monthlyNetIncome)<0) e.monthlyNetIncome='Enter a valid amount'
-      if(f.annualIncome && (isNaN(Number(f.annualIncome))||Number(f.annualIncome)<0)) e.annualIncome='Enter a valid amount'
+      if(!f.sourceOfIncome) e.sourceOfIncome='Source of Income is required'
+      if(!f.annualIncome.trim()) e.annualIncome='Annual Income is required'
+      else if(isNaN(Number(f.annualIncome))||Number(f.annualIncome)<0) e.annualIncome='Enter a valid amount'
+    }
+    if(n===5){
+      if(!f.nomineeName.trim()) e.nomineeName='Nominee Name is required'
+      if(!f.nomineeRelationship) e.nomineeRelationship='Nominee Relationship is required'
     }
     if(n===6){
       const hasIdentity = f.documents.some(d=>d.docType==='Identity Proof')
@@ -1083,7 +1104,6 @@ export default function CustomerCreation({ onCustomerCreated, onViewCustomer, on
       const activeSignatories=f.authorizedSignatories.filter(s=>s.name.trim()||findCustomerByIdOrPan(customers,s.existingCustomerId))
       for(const s of activeSignatories){
         const linked=findCustomerByIdOrPan(customers,s.existingCustomerId)
-        if(!s.boardResolutionRef.trim()) { e.authorizedSignatories='Board Resolution reference (no. + date) is required for every Authorized Signatory'; break }
         if(!linked){
           if(!s.pan.trim()||!validatePAN(s.pan)) { e.authorizedSignatories='A valid PAN is required for every Authorized Signatory not linked to an existing customer'; break }
           if(!s.mobile.trim()||!validateMobile(s.mobile)) { e.authorizedSignatories='A valid mobile number is required for every Authorized Signatory not linked to an existing customer'; break }
@@ -1123,6 +1143,22 @@ export default function CustomerCreation({ onCustomerCreated, onViewCustomer, on
       reference:d.id,
       fileUrl:d.fileUrl || undefined,
     }))
+  }
+
+  // The signature/eSign upload isn't collected through DocumentUploader, but
+  // needs to reach the backend in the exact same shape as every other
+  // customer document — not just flip the eSignStatus flag locally. Only
+  // wraps it when a real uploaded file exists (skipped for the "Request
+  // eSign" placeholder flow, which has no file to send).
+  function buildSignatureDocRow(f: { signatureFileName:string; signatureFileUrl:string; signatureFile?:File }): DocRow[] {
+    if (!f.signatureFile) return []
+    return [{
+      id: `SIGNATURE-${Date.now()}`,
+      docType: 'Signature',
+      fileName: f.signatureFileName,
+      fileUrl: f.signatureFileUrl,
+      file: f.signatureFile,
+    }]
   }
 
   // Builds the Key Persons / Beneficial Owners / Authorized Signatories
@@ -1305,7 +1341,7 @@ export default function CustomerCreation({ onCustomerCreated, onViewCustomer, on
       }
       const created = await createCustomer(payload)
       const id = created.id
-      const selectedDocs = isOrg ? orgForm.documents : indForm.documents
+      const selectedDocs = [...(isOrg ? orgForm.documents : indForm.documents), ...buildSignatureDocRow(isOrg ? orgForm : indForm)]
       // Keep the selected File objects locally for the upload step, while the
       // customer creation request itself remains JSON-only.
       let failedDocumentUploads = 0
@@ -1360,7 +1396,7 @@ export default function CustomerCreation({ onCustomerCreated, onViewCustomer, on
       const id = generateLocalId(customerType, customers as Customer[])
       const now = new Date().toISOString().slice(0,10)
       const f=indForm, of=orgForm
-      const docs = docsToRecords(id, isOrg?of.documents:f.documents)
+      const docs = docsToRecords(id, [...(isOrg?of.documents:f.documents), ...buildSignatureDocRow(isOrg?of:f)])
       const newCustomer: Customer = {
         id, createdAt:now, createdBy:'CURRENT_USER', kycStatus:'Pending', documents:docs,
         activity:[{id:`AC-${id}-1`,date:now,description:`Customer registered via ${isOrg?of.source:f.source}`,actor:'CURRENT_USER'}],
@@ -1932,12 +1968,12 @@ function IndSteps({ step,form,errors,branches,branchesLoading,branchesError,setI
 
       <SL>Income</SL>
       <R2>
-        <Field label="Source of Income">
+        <Field label="Source of Income" required error={errors.sourceOfIncome}>
           <select className={INPUT} value={form.sourceOfIncome} onChange={e=>setInd('sourceOfIncome',e.target.value as IncomeSource)}>
             <option value="">Select</option>{INCOME_SOURCES.map(s=><option key={s}>{s}</option>)}
           </select>
         </Field>
-        <Field label="Annual Income (₹)" error={errors.annualIncome}>
+        <Field label="Annual Income (₹)" required error={errors.annualIncome}>
           <input type="number" className={INPUT} value={form.annualIncome} onKeyDown={blockNegativeNumberKeys} onChange={e=>positiveNumberInput(e,v=>setInd('annualIncome',v))}/>
         </Field>
       </R2>
@@ -1963,10 +1999,10 @@ function IndSteps({ step,form,errors,branches,branchesLoading,branchesError,setI
       </div>
       <SL>Nominee</SL>
       <R2>
-        <Field label="Nominee Name">
+        <Field label="Nominee Name" required error={errors.nomineeName}>
           <input className={INPUT} value={form.nomineeName} onChange={e=>setInd('nomineeName',e.target.value)}/>
         </Field>
-        <Field label="Nominee Relationship">
+        <Field label="Nominee Relationship" required error={errors.nomineeRelationship}>
           <select className={INPUT} value={form.nomineeRelationship} onChange={e=>setInd('nomineeRelationship',e.target.value as NomineeRelationship)}>
             <option value="">Select</option>{NOMINEE_RELATIONSHIPS.map(r=><option key={r}>{r}</option>)}
           </select>
@@ -1984,7 +2020,7 @@ function IndSteps({ step,form,errors,branches,branchesLoading,branchesError,setI
       <SignatureBlock
         title="Signature / eSign"
         form={form}
-        onFile={file=>{setInd('signatureFileName',file?.name??'');setInd('signatureFileUrl',file?URL.createObjectURL(file):'');setInd('eSignStatus',file?'Signed':'Not Started')}}
+        onFile={file=>{setInd('signatureFileName',file?.name??'');setInd('signatureFileUrl',file?URL.createObjectURL(file):'');setInd('signatureFile',file);setInd('eSignStatus',file?'Signed':'Not Started')}}
         onRequestESign={()=>{setInd('signatureFileName','eSign-request.pdf');setInd('eSignStatus','Pending')}}
       />
       <LocationVerificationBlock form={form} reqLocation={reqLocation}/>
@@ -2420,7 +2456,7 @@ function OrgSteps({ step,form,errors,customers,branches,branchesLoading,branches
               </Field>
             </R2>
             <Field label="Scope / Limits"><input className={INPUT} placeholder="e.g. loan agreements up to ₹50,00,000; disbursement instructions" value={sig.scopeOfAuthority} onChange={e=>updSig(i,{scopeOfAuthority:e.target.value})}/></Field>
-            <Field label="Board Resolution Reference" required><input className={INPUT} placeholder="Resolution no. + date authorising this signatory" value={sig.boardResolutionRef} onChange={e=>updSig(i,{boardResolutionRef:e.target.value})}/></Field>
+            <Field label="Board Resolution Reference"><input className={INPUT} placeholder="Resolution no. + date authorising this signatory" value={sig.boardResolutionRef} onChange={e=>updSig(i,{boardResolutionRef:e.target.value})}/></Field>
             <R2>
               <Field label="Effective Date"><input type="date" className={INPUT} value={sig.effectiveDate} onChange={e=>updSig(i,{effectiveDate:e.target.value})}/></Field>
               <Field label="Expiry Date"><input type="date" className={INPUT} value={sig.expiryDate} onChange={e=>updSig(i,{expiryDate:e.target.value})}/></Field>
@@ -2441,7 +2477,7 @@ function OrgSteps({ step,form,errors,customers,branches,branchesLoading,branches
       <SignatureBlock
         title="Authorised Signature / eSign"
         form={form}
-        onFile={file=>{setOrg('signatureFileName',file?.name??'');setOrg('signatureFileUrl',file?URL.createObjectURL(file):'');setOrg('eSignStatus',file?'Signed':'Not Started')}}
+        onFile={file=>{setOrg('signatureFileName',file?.name??'');setOrg('signatureFileUrl',file?URL.createObjectURL(file):'');setOrg('signatureFile',file);setOrg('eSignStatus',file?'Signed':'Not Started')}}
         onRequestESign={()=>{setOrg('signatureFileName','eSign-request.pdf');setOrg('eSignStatus','Pending')}}
       />
       <LocationVerificationBlock form={form} reqLocation={reqLocation}/>

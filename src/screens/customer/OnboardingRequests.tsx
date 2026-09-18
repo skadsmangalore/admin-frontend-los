@@ -31,13 +31,16 @@ export default function OnboardingRequests({ onViewCustomer, onNavigateToKyc }: 
 
   // Sweep once on mount too, so a customer who crosses the 12-month
   // dormancy threshold while the app is open (not just at first load)
-  // still gets caught the next time this screen is visited.
+  // still gets caught the next time this screen is visited. Also load the
+  // authoritative list from the server as soon as this screen opens, instead
+  // of waiting for the user to click Refresh.
   useEffect(() => {
     const { items: swept, changedIds } = applyDormancyAutoInactivation(CUSTOMERS)
     if (changedIds.length > 0) {
       swept.forEach((c, i) => { CUSTOMERS[i] = c })
       dispatch(customersSet([...swept]))
     }
+    void handleRefresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

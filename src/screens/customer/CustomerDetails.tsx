@@ -1,5 +1,5 @@
 import { useEffect,useState, useMemo } from 'react'
-import { Search, ArrowLeft, Plus, LayoutDashboard, List as ListIcon } from 'lucide-react'
+import { Search, ArrowLeft, Plus, LayoutDashboard, List as ListIcon, Upload } from 'lucide-react'
 import { CUSTOMERS, LOAN_APPLICATIONS } from '../../data'
 import type { Customer, CustomerActiveStatus, CustomerSource, EmploymentType, Gender, KYCStatus } from './customer.types'
 import type { Screen } from '../../types'
@@ -12,7 +12,7 @@ import { Badge, Pagination, DataToolbar, StatusToggleBadge, StatusChangeModal } 
 import { customersToCSV, downloadCSV, downloadBlob, parseCustomersCSV } from './customerIO'
 import {
   fetchCustomers, fetchCustomerById, importCustomersFile, exportCustomers,
-  downloadCustomerDocument,
+  downloadCustomerDocument, uploadCustomerDocument,
   updateCustomer as updateCustomerApi, addCustomerActivity as addCustomerActivityApi,
   ApiUnavailableError, isBackendConfigured, type CustomerListQuery,
 } from './api/customerApi'
@@ -22,6 +22,27 @@ import { customersSet, customersAdded, customerUpdated, customerActivityAdded } 
 const PAGE_SIZE = 10
 const PROFILE_TABS = ['Overview', 'Applications', 'KYC', 'Documents', 'Employment', 'Financial', 'Account', 'Activity'] as const
 const EMPLOYMENT_TYPE_OPTIONS: EmploymentType[] = ['Salaried', 'Self-Employed', 'Business', 'Professional', 'Pensioner', 'Other']
+// Mirrors CustomerCreation's DOC_TYPE_OPTIONS / ENTITY_DOC_TYPE_OPTIONS so a
+// document added later from this screen offers the same picklist as one
+// added during onboarding.
+const DOCUMENT_TYPE_OPTIONS = [
+  'Identity Proof', 'Address Proof', 'PAN Card', 'Aadhaar Card', 'Driving Licence',
+  'Passport', 'Voter ID', 'Income Proof', 'Salary Slip', 'Bank Statement',
+  'ITR / Income Tax Return', 'Photograph', 'Employment Proof', 'Business Proof',
+  'Signature', 'Other Supporting Document',
+]
+const ENTITY_DOCUMENT_TYPE_OPTIONS = [
+  'Entity PAN', 'Certificate of Incorporation', 'Certificate of Registration',
+  'GST Registration Certificate', 'Partnership Deed', 'LLP Agreement',
+  'Memorandum of Association (MOA)', 'Articles of Association (AOA)', 'Trust Deed',
+  'Society Registration Certificate', 'Business Address Proof', 'Registered Office Proof',
+  'Board Resolution / Authorisation', 'Authorised Signatory Proof', 'Director / Partner KYC',
+  'Beneficial Owner KYC', 'GST Certificate', 'Income Tax Return', 'Financial Statements',
+  'Bank Statement', 'Business Licence', 'Photograph', 'Signature', 'Other Supporting Document',
+]
+const MAX_DOCUMENT_SIZE = 5 * 1024 * 1024 // 5 MB — matches CustomerCreation's limit
+const ALLOWED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+const ALLOWED_DOCUMENT_EXTENSIONS = '.pdf,.jpg,.jpeg,.png,.webp'
 
 
 function positiveNumberInput(e: React.ChangeEvent<HTMLInputElement>, setter: (value: string) => void) {
@@ -143,6 +164,13 @@ export default function CustomerDetails({
       setRefreshing(false)
     }
   }
+
+  // Load the authoritative customer list from the server as soon as this
+  // screen opens, instead of waiting for the user to click Refresh.
+  useEffect(() => {
+    void handleRefresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function handleExport() {
     setExporting(true)
@@ -708,7 +736,7 @@ function CustomerProfile({
         {activeTab === 'Overview' && <OverviewTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Applications' && <ApplicationsTab applications={applications} onCreateApplication={onCreateApplication} customerStatus={customer.status} />}
         {activeTab === 'KYC' && <KYCTab customer={customer} />}
-        {activeTab === 'Documents' && <DocumentsTab customer={customer} />}
+        {activeTab === 'Documents' && <DocumentsTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Employment' && <EmploymentTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Financial' && <FinancialTab customer={customer} onUpdate={onUpdate} onActivity={onActivity} />}
         {activeTab === 'Account' && <AccountTab customer={customer} />}
@@ -995,14 +1023,46 @@ function KYCTab({ customer }: { customer: Customer }) {
 }
 
 // ── Documents Tab ────────────────────────────────────────────────────────────
-function DocumentsTab({ customer }: { customer: Customer }) {
+function DocumentsTab({ customer, onUpdate, onActivity }: { customer: Customer; onUpdate: (p: Partial<Customer>) => void; onActivity: (d: string) => void }) {
   const [preview, setPreview] = useState<{ url: string; name: string; owned: boolean } | null>(null)
   const [previewError, setPreviewError] = useState('')
   const [previewingId, setPreviewingId] = useState<string | null>(null)
+  const [docType, setDocType] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const options = customer.type === 'Organisation' ? ENTITY_DOCUMENT_TYPE_OPTIONS : DOCUMENT_TYPE_OPTIONS
 
   useEffect(() => () => {
     if (preview?.owned) URL.revokeObjectURL(preview.url)
   }, [preview])
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setUploadError('')
+
+    if (!docType) { setUploadError('Select a document type first.'); return }
+    if (file.size > MAX_DOCUMENT_SIZE) { setUploadError(`"${file.name}" is too large. Maximum allowed size is 5 MB.`); return }
+    if (!ALLOWED_DOCUMENT_TYPES.includes(file.type)) { setUploadError('Invalid file type. Please upload PDF, JPG, JPEG, PNG or WEBP.'); return }
+
+    setUploading(true)
+    try {
+      const record = await uploadCustomerDocument(customer.id, file, {
+        docType,
+        originalFileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        fileSize: file.size,
+        reference: `${customer.id}-DOC-${customer.documents.length + 1}`,
+      })
+      onUpdate({ documents: [...customer.documents, record] })
+      onActivity(`Document uploaded: ${docType}`)
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Could not upload the document.')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function openPreview(document: Customer['documents'][number]) {
     setPreviewError('')
@@ -1037,6 +1097,28 @@ function DocumentsTab({ customer }: { customer: Customer }) {
   return (
     <div>
       <span className="text-[9px] font-mono uppercase tracking-wider" style={{ color: '#3a5060' }}>Customer Documents ({customer.documents.length})</span>
+
+      {/* Add Document */}
+      <div className="mt-3 flex flex-col gap-2 rounded p-3 md:flex-row md:items-end" style={{ background: '#0d1017', border: '1px solid #1a2333' }}>
+        <div className="flex-1">
+          <label className="mb-1 block text-[9px] font-mono uppercase tracking-wider" style={{ color: '#3a5060' }}>Document Type</label>
+          <select
+            className="w-full px-2.5 py-1.5 rounded text-[11px] font-mono outline-none bg-[#121620] border border-[#1a2030] text-[#c8d8e8]"
+            value={docType}
+            onChange={(e) => { setDocType(e.target.value); setUploadError('') }}
+          >
+            <option value="">Select type</option>
+            {options.map((o) => <option key={o} value={o}>{o}</option>)}
+          </select>
+        </div>
+        <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded px-3 py-1.5 text-[11px] font-mono" style={{ background: '#121620', border: '1px solid #1a2030', color: '#8c9bab', opacity: uploading ? 0.5 : 1, pointerEvents: uploading ? 'none' : 'auto' }}>
+          <Upload size={13} />
+          {uploading ? 'Uploading…' : 'Upload Document'}
+          <input type="file" className="hidden" accept={ALLOWED_DOCUMENT_EXTENSIONS} onChange={handleFileChange} disabled={uploading} />
+        </label>
+      </div>
+      {uploadError && <p className="mt-2 text-[10px] font-mono" style={{ color: '#f87171' }}>{uploadError}</p>}
+
       {customer.documents.length === 0 ? (
         <p className="text-[11px] font-mono py-8 text-center" style={{ color: '#3a5060' }}>No documents on file.</p>
       ) : (
